@@ -29,8 +29,9 @@ def enqueue(
     case_id: UUID,
     evidence_id: UUID,
     actor: User,
-    configuration: IndexRequest,
+    configuration: IndexRequest | dict,
     retry: AnalysisJob | None = None,
+    kind: str = "FILESYSTEM_INDEX",
 ) -> JobView:
     record = lookup(db, case_id, evidence_id)
     require_analysis_integrity(record)
@@ -47,14 +48,16 @@ def enqueue(
         case_id=case_id,
         evidence_id=evidence_id,
         actor_id=actor.id,
-        kind="FILESYSTEM_INDEX",
+        kind=kind,
         retry_of=retry.id if retry else None,
         state="QUEUED",
         created_at=now_utc(),
         attempts=0,
         processed=0,
         cancel_requested=False,
-        config=configuration.model_dump(),
+        config=configuration.model_dump()
+        if isinstance(configuration, IndexRequest)
+        else configuration,
         versions={},
     )
     db.add(job)
@@ -96,7 +99,7 @@ def cancel(db: Session, job: AnalysisJob, actor: User) -> JobView:
 
 def volumes_for(db: Session, case_id: UUID, job_id: UUID):
     job = job_for(db, case_id, job_id)
-    if job.state not in PUBLISHED:
+    if job.kind != "FILESYSTEM_INDEX" or job.state not in PUBLISHED:
         raise HTTPException(409)
     require_analysis_integrity(lookup(db, case_id, job.evidence_id))
     return job, select(IndexedVolume).where(IndexedVolume.job_id == job_id)

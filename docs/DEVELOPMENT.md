@@ -277,3 +277,25 @@ validation included upgrading from revision 0004, downgrading before any job
 history existed, and refusal after job creation. The worker's actual preserved
 mount was read-only. Effective worker grants denied identity reads and direct
 custody insertion. See the engine compatibility matrix for format coverage and gaps.
+
+## Milestone 08 fixtures and validation
+
+Set `FORENSIX_RECOVERY_FIXTURES` to the synthetic FAT32 fixture directory described
+in [Recovery](RECOVERY.md), containing `recovery.raw`, `removed.txt`, `reference.png`
+and a decimal `carved-offset.txt`. The fixture stores a valid PNG in an allocated file
+and another at three bytes before the end of the first 1 MiB scan chunk of a free
+extent. A truncated copy is placed 4,096 bytes after the free PNG. For the live browser
+test, set `FORENSIX_RECOVERY_IMAGE` to the image path. Pillow in the optional forensic
+environment is used solely to generate the synthetic JPEG test input.
+
+The full backend suite passed 119 tests with the previous reader fixtures and the
+Milestone 08 fixture. The structural scanner also validated generated JPEG, PDF,
+ZIP and DOCX candidates. The partial and missing read transitions used controlled
+test doubles. A genuine YARA rule timed out during the native timeout test.
+The isolated Docker worker used libmagic 544 and yara-python 4.5.4 and retained a
+read-only preserved mount. Effective worker grants denied detection-set updates,
+identity reads, and direct custody insertion. Migration validation covered upgrade,
+downgrade before examination use, refusal when history exists, and schema drift checks.
+The live Chromium suite passed 26 tests, including all five examination workspaces.
+Both browser downloads independently matched their ground-truth SHA-256 digests.
+Frontend lint, TypeScript, 10 unit tests and the production build passed.

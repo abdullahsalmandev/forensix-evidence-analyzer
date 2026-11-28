@@ -4,7 +4,7 @@ from typing import Any
 from uuid import uuid4
 
 from app.forensic.analyzers import AnalysisContext, IndexLimit
-from app.forensic.readers.preserved import Unsupported
+from app.forensic.readers.preserved import Unsupported, tsk_image
 from app.models.analysis import IndexedFile, IndexedVolume
 
 
@@ -132,6 +132,7 @@ def walk(ctx: AnalysisContext, tsk: Any, fs: Any, volume: IndexedVolume) -> None
             name=filename,
             path=path,
             inode=inode,
+            source_sequence=getattr(name, "meta_seq", None) or None,
             source_name_hex=raw.hex(),
             kind=kind,
             allocation=allocation,
@@ -163,26 +164,9 @@ def disk(ctx: AnalysisContext) -> None:
     except ImportError as exc:
         raise Unsupported("TSK_READER_UNAVAILABLE") from exc
 
-    class Image(tsk.Img_Info):
-        def __init__(self, base: int, extent: int):
-            self.base = base
-            self.extent = extent
-            super().__init__(url="", type=tsk.TSK_IMG_TYPE_EXTERNAL)
-
-        def get_size(self):
-            return self.extent
-
-        def read(self, offset, size):
-            if offset < 0 or offset > self.extent:
-                return b""
-            return ctx.reader.read(self.base + offset, min(size, self.extent - offset))
-
-        def close(self):
-            pass
-
     size = ctx.reader.media_size
     assert size is not None
-    image = Image(0, size)
+    image = tsk_image(tsk, ctx.reader, 0, size)
     supported = {
         getattr(tsk, f"TSK_FS_TYPE_{name}"): name
         for name in ("NTFS", "FAT32", "FAT12", "FAT16", "EXFAT", "EXT4")
@@ -223,7 +207,7 @@ def disk(ctx: AnalysisContext) -> None:
         ctx.check()
         filesystem = None
         try:
-            partition_image = Image(offset, extent)
+            partition_image = tsk_image(tsk, ctx.reader, offset, extent)
             fs = tsk.FS_Info(partition_image)
             filesystem = supported.get(fs.info.ftype)
             if filesystem is None:

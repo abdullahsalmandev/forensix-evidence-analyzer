@@ -18,7 +18,7 @@ export function JobMonitor({ jobs, page, changePage, manage, busy, retryAllowed,
           <Badge>{label(job.state)}</Badge><time dateTime={job.created_at}>{utc(job.created_at)}</time>
           {job.cancel_requested && activeJob(job) && <span>Cancellation requested</span>}
         </div>
-        <p>{job.processed.toLocaleString()} entries indexed{job.total !== null && ` of ${job.total.toLocaleString()}`} · Attempt {job.attempts}</p>
+        <p>{job.processed.toLocaleString()} {job.kind === 'CARVING' ? 'bytes scanned' : job.kind && job.kind !== 'FILESYSTEM_INDEX' ? 'files examined' : 'entries indexed'}{job.total !== null && ` of ${job.total.toLocaleString()}`} · Attempt {job.attempts}</p>
         {job.error && <p className="text-secondary">{label(job.error)}</p>}
         <details><summary className="cursor-pointer">Run provenance</summary>
           <p className="break-all">{job.id}</p>

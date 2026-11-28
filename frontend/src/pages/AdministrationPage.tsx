@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ShieldCheck, UserPlus } from 'lucide-react'
@@ -130,7 +131,9 @@ export function AdministrationPage() {
     <PageHeader title="Administration" icon={ShieldCheck}
       description="Manage investigator accounts, roles, and access."
       action={<Button variant="primary" onClick={() => choose({ kind: 'create' })} disabled={pending}>
-        <UserPlus size={16} aria-hidden="true" />Create user</Button>} />
+        <UserPlus size={16} aria-hidden="true" />
+        Create user</Button>} />
+    <Link to="/detection-sets" className="mb-4 inline-block text-sm text-accent underline">Manage detection sets</Link>
     <Panel aria-labelledby="user-management">
       <SectionHeader title="User management" id="user-management" icon={ShieldCheck} />
       <div className="space-y-4 p-4">

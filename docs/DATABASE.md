@@ -263,3 +263,27 @@ docker compose up --build -d --wait
 Downgrade to `0004_custody_evidence` is supported before an analysis job exists.
 Once jobs exist, use the coordinated backup and restore procedure for rollback.
 [Core forensic engine](FORENSIC_ENGINE.md)
+
+## Milestone 08 upgrade
+
+Revision `0006_recovery_detection` adds immutable detection-set versions,
+indexed known digests and attempt-scoped examination results. It also adds a
+nullable metadata sequence to indexed entries. The API can import detection
+sets and read results. The worker can read detection sets and append examination
+results. Its credential and direct custody grants remain denied.
+
+Back up PostgreSQL, preserved originals and derived storage. Reuse the existing
+Compose project, signing key and data volumes.
+
+```bash
+docker compose stop frontend backend worker
+docker compose up -d --wait db
+docker compose run --build --rm migrate
+docker compose run --rm migrate alembic current
+docker compose run --rm migrate alembic check
+docker compose up --build -d --wait
+```
+
+Keep `FORENSIX_ENABLE_EWF=1` in the deployment environment when E01 analysis is
+required. Downgrade to revision 0005 is supported before any examination jobs
+or detection-set versions exist.

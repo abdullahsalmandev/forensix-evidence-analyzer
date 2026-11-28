@@ -1,17 +1,22 @@
 from collections.abc import Callable
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from shutil import rmtree
 from time import monotonic
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.forensic.analyzers import AnalysisContext, Analyzer, IndexLimit
+from app.forensic.examination.analyzers import examine
+from app.forensic.examination.storage import attempt_path
 from app.forensic.filesystem.indexer import index
 from app.forensic.intake.storage import CHUNK, Hasher, InvalidIntake, directory
 from app.forensic.readers.preserved import PreservedReader, Unsupported, open_reader
 from app.models.analysis import AnalysisJob, IndexedFile, IndexedVolume
+from app.models.examination import ExaminationResult
 from app.repositories.analysis import LEASE, MAX_ATTEMPTS, case_gate, eligible, event, source
+from app.repositories.examination import KINDS, inputs
 from app.services.authentication import now_utc
 from app.services.evidence import compare, expected_parts
 
@@ -24,7 +29,7 @@ class Cancelled(Exception):
 
 def package_versions() -> dict[str, str]:
     values = {"filesystem_index": "1"}
-    for name in ("pytsk3", "libewf-python"):
+    for name in ("pytsk3", "libewf-python", "yara-python", "python-magic"):
         try:
             values[name] = version(name)
         except PackageNotFoundError:
@@ -56,7 +61,7 @@ class Execution:
         self.stopping = stopping
         self.heartbeat = heartbeat
         self.last_check = 0.0
-        self.pending: list[IndexedFile | IndexedVolume] = []
+        self.pending: list[IndexedFile | IndexedVolume | ExaminationResult] = []
         self.context: AnalysisContext | None = None
 
     def invalidate_check(self) -> None:
@@ -89,7 +94,7 @@ class Execution:
         self.heartbeat()
         self.last_check = now
 
-    def save(self, record: IndexedFile | IndexedVolume) -> None:
+    def save(self, record: IndexedFile | IndexedVolume | ExaminationResult) -> None:
         # Persist each volume before file batches reference it.
         self.pending.append(record)
         if isinstance(record, IndexedVolume):
@@ -160,6 +165,7 @@ def process(
     root: Path,
     stopping: Callable[[], bool],
     heartbeat: Callable[[], None],
+    derived_root: Path | None = None,
 ) -> None:
     run = Execution(db, job, stopping, heartbeat)
     try:
@@ -168,6 +174,19 @@ def process(
             run.finish("FAILED", "WORKER_RETRY_LIMIT")
             return
         job.versions = package_versions()
+        if job.kind in KINDS:
+            job.versions = job.versions | {"examination": "1"}
+            if job.kind == "SIGNATURE_SCAN":
+                import magic
+
+                job.versions = job.versions | {"libmagic": str(magic.version())}
+            if derived_root is None:
+                raise Unsupported("DERIVED_STORAGE_UNAVAILABLE")
+            for prior in range(1, job.attempts):
+                folder = attempt_path(derived_root, job.id, prior)
+                if folder.is_dir():
+                    rmtree(folder)
+
         db.commit()
         if not run.integrity(root, "ANALYSIS_PRECHECK"):
             run.finish("FAILED", "INTEGRITY_FAILED")
@@ -201,7 +220,13 @@ def process(
                 run.check,
             )
             try:
-                REGISTRY[job.kind](run.context)
+                if job.kind in KINDS:
+                    assert derived_root is not None
+                    arguments, limited = inputs(db, job, derived_root, run.save)
+                    run.context.incomplete = limited
+                    examine(job.kind, run.context, arguments)
+                else:
+                    REGISTRY[job.kind](run.context)
             except IndexLimit:
                 run.context.incomplete = True
         run.invalidate_check()

@@ -80,3 +80,10 @@ batch writes, and terminal publication. Keep each analysis run and source refere
 for provenance. A restricted database function integrates attributed worker events
 with the existing custody lock. The worker captures bounded preview prefixes
 during indexing so API reads avoid a native parser and original-storage access.
+
+## 012 · Examination results and derivative publication
+
+Examination jobs bind to a published filesystem index and immutable detection-set
+versions. Results retain attempt identity, source references and content hashes.
+The worker publishes bounded files on the derived volume. The API serves authorized
+attachments only for the job's publishable attempt and verifies the stored hash.

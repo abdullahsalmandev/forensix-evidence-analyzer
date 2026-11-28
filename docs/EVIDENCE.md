@@ -31,8 +31,8 @@ set `FORENSIX_ENABLE_EWF=1` in the deployment's environment and rebuild the appl
 image with `docker compose up --build -d --wait`. Decode errors or missing
 bindings leave the preserved container and its hashes usable. Verification compares the
 preserved container or file streams against acquisition baselines. It does not re-decode
-the media stream. RAW registration establishes byte preservation. Direct image mounting,
-deleted file recovery, and threat analysis are unavailable. See [the forensic engine](FORENSIC_ENGINE.md) for indexed filesystem access.
+the media stream. RAW registration establishes byte preservation. The worker analyzes evidence through read-only readers. See [the forensic engine](FORENSIC_ENGINE.md),
+[recovery](RECOVERY.md), and [detection](DETECTION.md).
 
 ## Resource limits and failure recovery
 

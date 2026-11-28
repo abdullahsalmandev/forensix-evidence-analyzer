@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FolderOpen } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Badge, PageHeader, Panel } from '../components/ui/display'
 import { Button, Pagination, Select } from '../components/ui/controls'
 import { JobMonitor } from '../features/analysis/JobMonitor'
@@ -13,6 +14,7 @@ import { evidenceError, formatBytes, utc, type Evidence } from '../features/evid
 const date = (value: string | null) => value ? utc(value) : 'Unavailable'
 
 function Inspector({ path, item, onClose }: { path: string; item: IndexedFile; onClose: () => void }) {
+  const active = useActiveCase()
   const [preview, setPreview] = useState<Preview>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -45,7 +47,8 @@ function Inspector({ path, item, onClose }: { path: string; item: IndexedFile; o
         <dt className="inline font-medium">{field} </dt><dd className="inline">{value}</dd>
       </div>)}
     </dl>
-    {item.allocation === 'DELETED' && <p className="text-sm">Deleted entry. Content recovery is planned for Milestone 08.</p>}
+    {item.allocation === 'DELETED' && <p className="text-sm">Deleted entry. {active &&
+      <Link className="text-accent underline" to={`/cases/${active.id}/deleted-files`}>Open Deleted Files to request recovery</Link>}</p>}
     {item.kind === 'FILE' && item.allocation === 'ALLOCATED' && <div className="flex gap-2">
       <Button disabled={busy} onClick={() => void read('hex')}>Hex preview</Button>
       <Button disabled={busy} onClick={() => void read('text')}>Text preview</Button>
@@ -141,7 +144,7 @@ function EvidenceAnalysis({ active, evidence }: { active: CaseDetail; evidence: 
   const key = caseKey(user?.id, 'analysis', active.id, evidence.id)
   const history = useQuery({
     queryKey: [...key, 'jobs', page],
-    queryFn: ({ signal }) => readCaseData<Page<Job>>(`${root}/jobs` + params({ evidence_id: evidence.id, page }), signal),
+    queryFn: ({ signal }) => readCaseData<Page<Job>>(`${root}/jobs` + params({ evidence_id: evidence.id, page, kind: 'FILESYSTEM_INDEX' }), signal),
     refetchInterval: 2000,
   })
   const latest = useQuery({
@@ -209,10 +212,27 @@ function Explorer({ active }: { active: CaseDetail }) {
   </div>
 }
 
+function SourceFile({ caseId }: { caseId: string }) {
+  const { user } = useAuth()
+  const [search, setSearch] = useSearchParams()
+  const values = ['job', 'volume', 'file'].map((key) => search.get(key) ?? '')
+  const [job, volume, file] = values
+  const enabled = values.every((id) => /^[a-f0-9-]{36}$/i.test(id))
+  const path = `/cases/${caseId}/analysis/jobs/${job}/volumes/${volume}/files`
+  const query = useQuery({
+    queryKey: caseKey(user?.id, 'source-file', path, file),
+    queryFn: ({ signal }) => readCaseData<IndexedFile>(`${path}/${file}`, signal),
+    enabled,
+  })
+  if (!enabled) return null
+  if (query.isError) return <p role="alert">{evidenceError(query.error)}</p>
+  return query.data ? <Inspector key={file} path={path} item={query.data} onClose={() => setSearch({})} /> : <p role="status">Loading source metadata…</p>
+}
+
 export function FileExplorerPage() {
   const active = useActiveCase()
   return <>
     <PageHeader title="File Explorer" description="Index preserved evidence and inspect filesystem metadata and bounded previews." icon={FolderOpen} />
-    {active?.content_access ? <Explorer key={active.id} active={active} /> : <p>File Explorer is available to assigned investigators and reviewers.</p>}
+    {active?.content_access ? <><SourceFile caseId={active.id} /><Explorer key={active.id} active={active} /></> : <p>File Explorer is available to assigned investigators and reviewers.</p>}
   </>
 }

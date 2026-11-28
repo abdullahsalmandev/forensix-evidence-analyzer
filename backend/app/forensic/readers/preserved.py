@@ -61,3 +61,24 @@ def open_reader(folder: Path, kind: str, parts: Sequence[Part]) -> Iterator[Pres
         finally:
             if reader.ewf is not None:
                 reader.ewf.close()
+
+
+def tsk_image(tsk: Any, reader: PreservedReader, base: int, extent: int) -> Any:
+    class Image(tsk.Img_Info):
+        def __init__(self, base: int, extent: int):
+            self.base = base
+            self.extent = extent
+            super().__init__(url="", type=tsk.TSK_IMG_TYPE_EXTERNAL)
+
+        def get_size(self):
+            return self.extent
+
+        def read(self, offset, size):
+            if offset < 0 or offset > self.extent:
+                return b""
+            return reader.read(self.base + offset, min(size, self.extent - offset))
+
+        def close(self):
+            pass
+
+    return Image(base, extent)

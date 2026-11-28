@@ -130,7 +130,7 @@ def test_migrator_owns_schema_and_alembic_revision(engines):
     with engines[2].connect() as connection:
         assert (
             connection.scalar(text("SELECT version_num FROM forensix.alembic_version"))
-            == "0005_forensic_engine"
+            == "0006_recovery_detection"
         )
         owner = connection.scalar(
             text("SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'forensix'")

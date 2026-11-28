@@ -48,11 +48,14 @@ def list_jobs(
     db: Database,
     actor: Reader,
     evidence_id: UUID | None = None,
+    kind: str | None = None,
     page: PageNumber = 1,
     page_size: PageSize = 20,
 ) -> Page[JobView]:
     authorized_case(db, actor, case_id, content=True)
     query = jobs(case_id)
+    if kind is not None:
+        query = query.where(AnalysisJob.kind == kind)
     if evidence_id is not None:
         lookup(db, case_id, evidence_id)
         query = query.where(AnalysisJob.evidence_id == evidence_id)
@@ -85,7 +88,7 @@ def retry_job(case_id: UUID, job_id: UUID, db: Database, principal: Unrestricted
     job = job_for(db, case_id, job_id)
     if job.state != "FAILED":
         raise HTTPException(409)
-    return enqueue(db, case_id, job.evidence_id, actor, IndexRequest(**job.config), retry=job)
+    return enqueue(db, case_id, job.evidence_id, actor, job.config, retry=job, kind=job.kind)
 
 
 @router.get("/jobs/{job_id}/volumes")
@@ -167,6 +170,7 @@ def latest(case_id: UUID, evidence_id: UUID, db: Database, actor: Reader) -> Job
         jobs(case_id)
         .where(
             AnalysisJob.evidence_id == evidence_id,
+            AnalysisJob.kind == "FILESYSTEM_INDEX",
             AnalysisJob.state.in_(("COMPLETED", "PARTIAL")),
         )
         .order_by(

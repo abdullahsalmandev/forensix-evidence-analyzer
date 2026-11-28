@@ -81,3 +81,7 @@ and executes an analyzer against a read-only reader. Result rows are scoped to t
 and become browsable after terminal publication. The API queries authorized results
 and serves bounded preview prefixes without opening native parsers in an HTTP request.
 [Execution architecture](FORENSIC_ENGINE.md)
+
+Recovery and detection add analyzers to the same persistent worker execution path.
+Derived bytes remain on separate storage. Immutable detection inputs and result
+metadata live in PostgreSQL. [Recovery](RECOVERY.md) · [Detection](DETECTION.md)

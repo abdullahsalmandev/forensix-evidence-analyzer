@@ -76,3 +76,11 @@ read-only and its service has no signing volume. Secured eligibility checks
 re-evaluate case state and investigator access during processing and before
 publication. Preview responses require case-scoped IDs and contain bounded
 derived bytes. [Integrity and custody](FORENSIC_ENGINE.md#integrity-and-custody)
+
+## Examination and exports
+
+Case-authorized attachment exports use a fixed generated name and recheck the
+published derivative SHA-256. The API mounts derivatives read-only. The worker
+writes those bytes under generated directories and never writes preserved sources.
+Shared detection versions are administrator-controlled. YARA disables external
+includes and imports and persists bounded offsets and metadata.

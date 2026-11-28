@@ -44,6 +44,7 @@ class DatabaseSettings(BaseSettings):
 
 
 class Settings(DatabaseSettings):
+    forensix_derived_root: Path = Path("/storage/derived")
     database_role = API_ROLE
     database_password: SecretStr = Field(validation_alias="FORENSIX_API_PASSWORD")
     forensix_cors_origins: list[str] = []
@@ -72,6 +73,7 @@ class Settings(DatabaseSettings):
 
 
 class WorkerSettings(DatabaseSettings):
+    forensix_derived_root: Path = Path("/storage/derived")
     forensix_preserved_root: Path = Path("/storage/preserved")
     database_role = WORKER_ROLE
     database_password: SecretStr = Field(validation_alias="FORENSIX_WORKER_PASSWORD")

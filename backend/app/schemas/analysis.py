@@ -29,7 +29,7 @@ class JobView(BaseModel):
     processed: int
     total: int | None
     cancel_requested: bool
-    config: dict[str, int]
+    config: dict
     versions: dict[str, str]
     error: str | None
     pre_verification: UUID | None

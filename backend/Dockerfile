@@ -1,9 +1,10 @@
 FROM python:3.12-slim-bookworm
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 TZ=UTC
 WORKDIR /app
-COPY requirements.txt requirements-ewf.txt requirements-analysis.txt ./
+COPY requirements.txt requirements-ewf.txt requirements-analysis.txt requirements-detection.txt ./
 ARG FORENSIX_ENABLE_EWF=0
-RUN pip install --no-cache-dir -r requirements.txt -r requirements-analysis.txt \
+RUN apt-get update && apt-get install -y --no-install-recommends libmagic1 && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir -r requirements.txt -r requirements-analysis.txt -r requirements-detection.txt \
     && if [ "$FORENSIX_ENABLE_EWF" = "1" ]; then pip install --no-cache-dir -r requirements-ewf.txt; fi \
     && groupadd --gid 10001 forensix \
     && useradd --uid 10001 --gid 10001 --no-create-home forensix \

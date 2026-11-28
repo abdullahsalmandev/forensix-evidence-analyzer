@@ -150,8 +150,12 @@ def test_storage_symlink_and_incomplete_ewf(tmp_path):
 @pytest.fixture
 def clients(account, tmp_path):
     keys = tmp_path / "signing.key"
+    derived = tmp_path / "derived"
+    derived.mkdir()
     initialize(keys)
-    settings = Settings(forensix_preserved_root=tmp_path, forensix_custody_key=keys)
+    settings = Settings(
+        forensix_preserved_root=tmp_path, forensix_custody_key=keys, forensix_derived_root=derived
+    )
     auth = AuthSettings(signing_secret=token_hex(32), origin=ORIGIN)
     opened = []
 

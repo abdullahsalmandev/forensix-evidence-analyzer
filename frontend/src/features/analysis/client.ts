@@ -1,6 +1,6 @@
 export type JobState = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'PARTIAL' | 'FAILED' | 'CANCELLED'
 export type Job = {
-  id: string; evidence_id: string; state: JobState; created_at: string
+  id: string; kind?: string; config?: Record<string, unknown>; evidence_id: string; state: JobState; created_at: string
   started_at: string | null; finished_at: string | null; error: string | null
   processed: number; total: number | null; cancel_requested: boolean
   attempts: number; retry_of: string | null; versions: Record<string, string>

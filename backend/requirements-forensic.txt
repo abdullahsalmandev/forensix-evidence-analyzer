@@ -12,7 +12,6 @@ pillow==13.0.0
 pycparser==3.12
 pydyf==0.13.0
 pyphen==0.18.1
-python-magic==0.4.27
 python-registry==1.3.1
 -r requirements-analysis.txt
 tinycss2==1.5.1
@@ -20,5 +19,5 @@ tinyhtml5==2.1.0
 unicodecsv==0.14.1
 weasyprint==70.0
 webencodings==0.6.1
-yara-python==4.5.4
+-r requirements-detection.txt
 zopfli==0.4.3

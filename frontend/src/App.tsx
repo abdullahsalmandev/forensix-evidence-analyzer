@@ -15,6 +15,9 @@ import { EvidencePage } from "./pages/EvidencePage"
 import { CasePage } from './pages/CasePage'
 import { CasesPage } from './pages/CasesPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { DetectionSetsPage } from './pages/DetectionSetsPage'
+import { ExaminationPage } from './pages/ExaminationPage'
+import { modes, type Mode } from './features/examination/client'
 import { FileExplorerPage } from './pages/FileExplorerPage'
 import { LoginPage } from './pages/LoginPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -41,11 +44,15 @@ export default function App() {
                     <Route path="evidence" element={<EvidencePage />} />
                     <Route path="custody" element={<CustodyPage />} />
                     <Route path="files" element={<FileExplorerPage />} />
-                    {modules.filter(({ path }) => !['evidence', 'custody', 'files'].includes(path)).map((module) => (
+                    {(Object.keys(modes) as Mode[]).map((mode) => (
+                      <Route key={mode} path={mode} element={<ExaminationPage mode={mode} />} />
+                    ))}
+                    {modules.filter(({ path }) => !['evidence', 'custody', 'files'].includes(path) && !(path in modes)).map((module) => (
                       <Route key={module.path} path={module.path} element={<ModulePage module={module} />} />
                     ))}
                   </Route>
                   <Route element={<RequireAdministrator />}>
+                    <Route path="/detection-sets" element={<DetectionSetsPage />} />
                     <Route path={globalRoutes.administration.path} element={<AdministrationPage />} />
                   </Route>
                   <Route path="/account" element={<AccountPage />} />

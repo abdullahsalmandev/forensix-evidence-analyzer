@@ -15,8 +15,8 @@
 7. **Core Forensic Engine implemented.** Persistent jobs, retries, cancellation, RAW/E01 readers,
    partition and filesystem indexing, and bounded previews. See the
    [validated fixture matrix](FORENSIC_ENGINE.md#verified-compatibility).
-8. **Recovery & Threat Detection.** Deleted file recovery, carving, signatures, known hashes,
-   and YARA.
+8. **Recovery & Threat Detection implemented.** Metadata recovery, FAT32 free-space carving,
+   signatures, known hashes, YARA, and authorized derivative exports.
 9. **Digital Investigation.** Browser history, Windows registry, EXIF, and keyword
    and regex search.
 10. **Findings & Reporting.** Unified timeline, findings, and reproducible HTML/PDF reports.

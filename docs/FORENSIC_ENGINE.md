@@ -59,7 +59,7 @@ manifest component position. Duplicate names can coexist and APIs use IDs. TSK t
 retain distinct creation, modification, access, and metadata-change semantics. Zero or
 invalid values are null, with available subsecond precision capped at PostgreSQL microseconds.
 Directories are visited with ancestry-based cycle and depth limits. Deleted entries are
-indexed where encountered in traversed directories. Their bytes are unavailable in Milestone 07.
+indexed where encountered in traversed directories. Inspect eligible entries through the [Deleted Files workspace](RECOVERY.md).
 
 A job is capped at 50,000 entries, 128 candidate volumes, directory depth 32, a 15-minute
 worker alarm, and a 32 GiB decoded EWF limit. The worker writes result batches with bounded
@@ -87,9 +87,7 @@ require the existing signed CSRF header.
 | POST | `/jobs/{id}/volumes/{volume_id}/files/{file_id}/preview` | Bounded hex, text or binary |
 
 The dashboard summary counts authorized jobs by state. The analyzer registry and
-validated reader context are the extension points for future analysis. Deleted file
-recovery, carving, signature analysis, known hashes, YARA, artifacts and reports remain
-later milestones.
+validated reader context are the extension points for future analysis. Artifact extraction and reports remain later milestones.
 
 ## Verified compatibility
 
@@ -109,3 +107,11 @@ non-root Docker worker. This matrix describes the fixtures exercised.
 
 GPT layouts and populated exFAT content were outside the validation matrix. Results reflect the files
 and directory entries exposed by Sleuth Kit for the tested configuration.
+
+## Examination analyzers
+
+Recovery, carving, signature detection, known hashes and YARA reuse the same queue,
+leases, authorization, read-only readers and integrity observations. Examination
+jobs reference a published filesystem index. Job attempts keep separate result
+provenance and only the final publishable attempt is exposed. See [Recovery](RECOVERY.md)
+and [Detection](DETECTION.md) for allocation, scanning and export limits.

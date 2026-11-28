@@ -55,7 +55,7 @@ class AnalysisJob(UUIDKey, Base):
     cancel_requested: Mapped[bool]
     processed: Mapped[int]
     total: Mapped[int | None]
-    config: Mapped[dict[str, int]] = mapped_column(JSONB)
+    config: Mapped[dict] = mapped_column(JSONB)
     versions: Mapped[dict[str, str]] = mapped_column(JSONB)
     error: Mapped[str | None] = mapped_column(String(40))
     pre_verification: Mapped[UUID | None] = mapped_column(
@@ -89,6 +89,7 @@ class IndexedFile(UUIDKey, Base):
     name: Mapped[str] = mapped_column(String(255))
     path: Mapped[str] = mapped_column(Text)
     inode: Mapped[int | None] = mapped_column(BigInteger)
+    source_sequence: Mapped[int | None]
     component: Mapped[int | None]
     source_name_hex: Mapped[str | None] = mapped_column(Text)
     kind: Mapped[str] = mapped_column(String(16))

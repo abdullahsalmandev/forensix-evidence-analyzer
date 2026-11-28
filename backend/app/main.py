@@ -13,7 +13,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
-from app.api.v1 import analysis, auth, cases, evidence, users
+from app.api.v1 import analysis, auth, cases, evidence, examination, users
 from app.api.v1.routes import router
 from app.core.config import APPLICATION, VERSION, Settings
 from app.core.logging import configure_logging
@@ -73,6 +73,8 @@ def create_app(
     app.include_router(cases.dashboard_router, prefix="/api/v1")
     app.include_router(evidence.router, prefix="/api/v1")
     app.include_router(analysis.router, prefix="/api/v1")
+    app.include_router(examination.router, prefix="/api/v1")
+    app.include_router(examination.catalog, prefix="/api/v1")
 
     @app.middleware("http")
     async def correlate(request: Request, call_next: RequestResponseEndpoint) -> Response:

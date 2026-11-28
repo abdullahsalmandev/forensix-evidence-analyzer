@@ -307,3 +307,68 @@ test('live worker indexes evidence and File Explorer previews the original text 
     await investigator.context.close()
   }
 })
+
+test('live examination modules recover, carve, classify and scan real evidence', async ({ page, browser }, testInfo) => {
+  const image = process.env.FORENSIX_RECOVERY_IMAGE
+  test.skip(!process.env.FORENSIX_TEST_ADMIN_PASSWORD || !image, 'Requires a live deployment and the synthetic FAT32 fixture')
+  test.setTimeout(120000)
+  await page.goto('/detection-sets')
+  await signIn(page, process.env.FORENSIX_TEST_ADMIN_USERNAME ?? '', process.env.FORENSIX_TEST_ADMIN_PASSWORD ?? '')
+  const suffix = randomUUID().slice(0, 8)
+  const hashName = `Known source ${suffix}`
+  const yaraName = `Harmless rule ${suffix}`
+  async function register(kind: string, name: string, content: string) {
+    await page.getByLabel('Set type').selectOption(kind)
+    await page.getByLabel('Set name', { exact: true }).fill(name)
+    await page.getByLabel('Version', { exact: true }).fill('1')
+    await page.getByLabel('Source and provenance').fill('Synthetic browser fixture')
+    await page.getByLabel('Input content').fill(content)
+    await page.getByRole('button', { name: 'Validate and import' }).click()
+    await expect(page.getByRole('status').filter({ hasText: `${name} · Version 1 imported` })).toBeVisible()
+  }
+
+  const { createHash } = await import('node:crypto')
+  await register('KNOWN_GOOD', hashName, createHash('sha256').update('ForensiX reference contents\n').digest('hex'))
+  await register('YARA', yaraName, 'rule harmless_reference { strings: $indicator = "ForensiX reference contents" condition: $indicator }')
+  const investigator = await provisionInvestigator(page, browser, 'INVESTIGATOR')
+  const workflow = investigator.page
+  try {
+    const route = await createCase(workflow, `Examination ${suffix}`, 'Synthetic recovery and detection')
+    await workflow.goto(`${route}/evidence`)
+    await workflow.getByRole('button', { name: 'Import evidence' }).click()
+    const dialog = workflow.getByRole('dialog', { name: 'Import evidence' })
+    await dialog.getByLabel('Evidence files').setInputFiles(image ?? '')
+    await dialog.getByRole('button', { name: 'Preserve evidence' }).click()
+    await expect(dialog).toBeHidden({ timeout: 40000 })
+    await workflow.goto(`${route}/files`)
+    await workflow.getByRole('button', { name: 'Start filesystem analysis' }).click()
+    await expect(workflow.getByRole('heading', { name: 'Indexed evidence · Completed' })).toBeVisible({ timeout: 25000 })
+    await workflow.getByRole('button', { name: /emoved.txt/i }).click()
+    await expect(workflow.getByRole('link', { name: 'Open Deleted Files to request recovery' })).toBeVisible()
+    for (const [module, action, result] of [
+      ['deleted-files', 'Recover selected files', 'Recovered'],
+      ['carving', 'Start carving', 'Structure validated'],
+      ['signatures', 'Start signature scan', 'Match'],
+      ['hashes', 'Start hash analysis', 'Known good'],
+      ['yara', 'Start YARA scan', 'Match'],
+    ]) {
+      await workflow.goto(`${route}/${module}`)
+      if (module === 'deleted-files') await workflow.getByRole('checkbox', { name: /emoved.txt/i }).check()
+      if (module === 'hashes' || module === 'yara') await workflow.getByRole('checkbox', { name: new RegExp(module === 'hashes' ? hashName : yaraName) }).check()
+      await workflow.getByRole('button', { name: action }).click()
+      await expect(workflow.getByRole('heading', { name: /Results · Completed/ })).toBeVisible({ timeout: 25000 })
+      await expect(workflow.locator('article').filter({ hasText: result }).first()).toBeVisible()
+      if (module === 'deleted-files' || module === 'carving') {
+        const downloadEvent = workflow.waitForEvent('download')
+        await workflow.getByRole('button', { name: 'Export derivative' }).first().click()
+        const transfer = await downloadEvent
+        expect(transfer.suggestedFilename()).toMatch(/^forensix-.*\.bin$/)
+        await transfer.saveAs(testInfo.outputPath(`${module}.bin`))
+      }
+      const screens = process.env.FORENSIX_CASE_SCREENSHOTS
+      if (screens) await workflow.screenshot({ path: path.join(screens, `${module}.png`) })
+    }
+  } finally {
+    await investigator.context.close()
+  }
+})

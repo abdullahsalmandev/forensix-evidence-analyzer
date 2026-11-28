@@ -59,7 +59,14 @@ def main() -> int:
                     identity = job.id
                     signal.alarm(900)
                     try:
-                        process(db, job, settings.forensix_preserved_root, stopping.is_set, pulse)
+                        process(
+                            db,
+                            job,
+                            settings.forensix_preserved_root,
+                            stopping.is_set,
+                            pulse,
+                            settings.forensix_derived_root,
+                        )
                     finally:
                         signal.alarm(0)
                         try:

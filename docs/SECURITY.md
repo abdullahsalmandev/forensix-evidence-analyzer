@@ -11,9 +11,12 @@ through logs, Git, reports, or outbound traffic.
 ## Current controls
 
 - Compose publishes the frontend and API on IPv4 loopback. PostgreSQL has no published port.
-  The worker and database attach only to the internal data network. The local Compose
-  setup shares PostgreSQL’s bootstrap role between the API and worker. Separate least-privilege
-  roles are planned before handling investigation data.
+  The worker and database attach only to the internal data network.
+- Separate bootstrap, migrator, API, and worker PostgreSQL identities have independent
+  credentials. The worker has no application schema access. The API can append security
+  audit events with constrained metadata. It lacks privileges to read, alter, or delete
+  those events. The database privilege boundary supports future server-side authorization.
+  [Privilege matrix and limitations](DATABASE.md#postgresql-identities)
 - API CORS accepts an explicit list of HTTP(S) origins and defaults to an empty allowlist.
   Error responses include a server-generated request ID and a generic message.
 - Application logs record UTC timestamps, request methods, status codes, and error types.

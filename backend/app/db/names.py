@@ -1,0 +1,5 @@
+APP_SCHEMA = "forensix"
+API_ROLE = "forensix_api"
+WORKER_ROLE = "forensix_worker"
+MIGRATOR_ROLE = "forensix_migrator"
+SEARCH_PATH = "pg_catalog,forensix,pg_temp"

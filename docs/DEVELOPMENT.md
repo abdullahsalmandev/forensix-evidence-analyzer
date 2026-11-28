@@ -2,34 +2,33 @@
 
 ## Compose workflow
 
-Copy the root `.env.example` to `.env` and set a generated `POSTGRES_PASSWORD`. Compose
-sets `POSTGRES_HOST=db` inside the Python services. The API accepts an optional JSON array
-of exact origins through `FORENSIX_CORS_ORIGINS`, which defaults to `[]`.
+Follow the [fresh or existing-volume database procedure](DATABASE.md#credentials-and-operations)
+before starting the runtime services.
 
 ```bash
 docker compose config --quiet
 docker compose up --build --detach --wait
 docker compose ps
-docker compose exec backend alembic upgrade head
-docker compose exec backend alembic current
+docker compose run --rm migrate alembic current
+docker compose run --rm migrate alembic check
 curl -fsS http://127.0.0.1:8000/api/v1/health/ready
 curl -fsS http://127.0.0.1:3000/api/v1/health/ready
 docker compose logs backend worker
 docker compose down
 ```
 
-Alembic currently has an empty revision chain. When adding models, import their modules in
-`migrations/env.py` so Alembic can see their metadata, then generate and review the migration
-with `alembic revision --autogenerate -m "describe change"`. Run upgrades explicitly from
-one process. PostgreSQL initializes its user and password on first use of a fresh volume.
-Changing the environment afterward requires updating the database credentials as well.
-Keep volume backups if local data matters.
+Review new migrations and explicitly apply upgrades through the migration service. Import new
+models through `app/models/__init__.py` so Alembic can see them. Run
+`alembic revision --autogenerate -m "describe change"` in the host development environment.
+PostgreSQL initializes its bootstrap user and database only on first use of a fresh volume.
+The operator provisioning command also works against existing volumes with the same credentials.
 
 ## Host-mode workflow
 
-Provision PostgreSQL 16 with a dedicated development database and role that owns it. Set
+Provision a dedicated PostgreSQL 16 cluster with SCRAM authentication and a bootstrap administrator. Set
 `POSTGRES_HOST` and `POSTGRES_PORT` in the ignored root `.env` if the database uses a
-different address than `127.0.0.1:5432`. Compose keeps its database port private. Install
+different address than `127.0.0.1:5432`. Compose keeps its database port private.
+Initialize the distinct credentials as documented in [Database foundation](DATABASE.md). Install
 dependencies from the repository root:
 
 ```bash
@@ -38,10 +37,16 @@ python3.12 -m venv .venv
 (cd frontend && npm ci)
 ```
 
+Prepare the host database before launching the runtime processes:
+
+```bash
+(cd backend && ../.venv/bin/python -m app.db.provision && ../.venv/bin/alembic upgrade head)
+```
+
 Run the API, frontend, and optional worker in separate terminals opened at the repository root:
 
 ```bash
-(cd backend && ../.venv/bin/alembic upgrade head && ../.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log)
+(cd backend && ../.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log)
 (cd frontend && npm run dev)
 (cd backend && ../.venv/bin/python -m app.workers.main)
 ```
@@ -60,8 +65,7 @@ locally and works offline.
 
 Liveness can stay green during database failure. Inspect the readiness status and
 `database_unavailable` events if it returns HTTP 503. Check whether PostgreSQL is listening,
-its database and role match your configuration, and its password matches the initialized
-database. A local port conflict can be diagnosed by checking listeners on 3000 and 8000.
+its database matches the deployment, and the API credential matches the provisioned role. A local port conflict can be diagnosed by checking listeners on 3000 and 8000.
 
 ## Forensic dependency compatibility
 
@@ -157,3 +161,52 @@ The production smoke test used spare loopback ports 3300 (frontend) and 8300 (AP
 port 8000 was occupied on the development host. The checked-in Compose configuration
 retains its normal ports. Stopping the isolated PostgreSQL service left API liveness healthy,
 preserved the previous readiness timestamp, and the page recovered through polling.
+
+## PostgreSQL privilege and constraint tests
+
+Unit tests run without a database. To opt into the real PostgreSQL suite, use a new
+Compose project and an explicitly named disposable database ending in `_test`.
+The following commands use an isolated test network and loopback-only port 55436.
+Run from the repository root with the backend virtual environment installed.
+
+```bash
+test_dir=$(mktemp -d)
+printf 'POSTGRES_DB=forensix_integration_test\n' > "$test_dir/test.env"
+python3 backend/scripts/init_db_credentials.py --env-file "$test_dir/test.env"
+cat > "$test_dir/compose.test.yml" <<'YAML'
+services:
+  db:
+    ports:
+      - "127.0.0.1:55436:5432"
+    networks: [data, test-access]
+networks:
+  test-access:
+YAML
+test_suffix=$(printf %s "${test_dir##*.}" | tr '[:upper:]' '[:lower:]')
+test_project="forensix-dbtest-$test_suffix"
+test_compose=(docker compose --env-file "$test_dir/test.env" -p "$test_project"
+              -f docker-compose.yml -f "$test_dir/compose.test.yml")
+"${test_compose[@]}" up -d --wait db
+"${test_compose[@]}" run --build --rm provision
+"${test_compose[@]}" run --rm migrate
+(
+  set -a
+  source "$test_dir/test.env"
+  set +a
+  export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=55436
+  export FORENSIX_TEST_DATABASE=forensix_integration_test
+  cd backend
+  ../.venv/bin/alembic check
+  ../.venv/bin/pytest -m postgres
+)
+"${test_compose[@]}" down
+```
+
+For an explicit downgrade/re-upgrade smoke test on that disposable database only,
+run these before stopping the isolated test project:
+
+```bash
+"${test_compose[@]}" run --rm migrate alembic downgrade base
+"${test_compose[@]}" run --rm migrate
+"${test_compose[@]}" run --rm migrate alembic check
+```

@@ -33,6 +33,9 @@ review workflow. Commit or push only when requested.
   Scope sessions to a request or worker unit of work. Services control commits.
 - Use Alembic for schema changes. Review generated SQL, check upgrade and supported
   downgrade paths, and document operational steps. Avoid application-driven schema creation.
+  Preserve independent bootstrap, migration, API, and worker PostgreSQL identities.
+  Add runtime grants explicitly in migrations and test effective privileges on disposable
+  PostgreSQL databases. Keep worker access to identity tables denied. [Database conventions](docs/DATABASE.md)
 
 ## Evidence preservation
 

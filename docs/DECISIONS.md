@@ -28,7 +28,7 @@ Enable individual readers and parsers once tests confirm actual behavior on know
 
 **Accepted.** Run Alembic explicitly from a single operator process. API liveness checks the
 HTTP process. Readiness executes a database query, and the worker heartbeat confirms a
-recent successful database check. The foundation contains zero domain revisions.
+recent successful database check. The initial domain revision is applied by the separate migration identity.
 
 ## 006 · Frontend workbench and case context
 
@@ -37,3 +37,12 @@ Render a concise availability state for each future case module. Resolve case co
 from authorized backend data when available. Store only display preferences in localStorage.
 Build on Tailwind tokens and native controls to keep the current frontend stack. Use browser
 automation for navigation, layout, keyboard workflows, and health integration.
+
+## 007 · Database identity separation and domain history
+
+**Accepted.** Use the bootstrap login only for PostgreSQL administration and explicit
+role provisioning. The migrator owns the dedicated schema. The API receives per-object
+grants for upcoming identity and case services. The worker receives connection access
+only. Preserve historical relationships with restrictive foreign keys and maintain
+revoked memberships as distinct rows. Use a PostgreSQL sequence for case numbers
+and insert-only API permissions for security audit events. [Database specification](DATABASE.md)

@@ -13,7 +13,7 @@ from app.main import create_app
 def client():
     app = create_app(
         Settings(
-            postgres_password="example-sensitive-value",
+            FORENSIX_API_PASSWORD="example-sensitive-value",
             postgres_host="private-database",
             forensix_cors_origins=["http://localhost:3000"],
         )
@@ -47,10 +47,11 @@ def test_system_info(client):
 
 def test_settings_from_environment(monkeypatch, tmp_path):
     env_file = tmp_path / ".env"
-    env_file.write_text("POSTGRES_PASSWORD=local-test\nPOSTGRES_DB=from_file\n")
+    env_file.write_text("FORENSIX_API_PASSWORD=local-test\nPOSTGRES_DB=from_file\n")
+    monkeypatch.delenv("POSTGRES_PORT", raising=False)
     monkeypatch.setenv("POSTGRES_HOST", "localhost")
     monkeypatch.setenv("POSTGRES_DB", "from_env")
-    monkeypatch.setenv("POSTGRES_PASSWORD", "a:%@password")
+    monkeypatch.setenv("FORENSIX_API_PASSWORD", "a:%@password")
     monkeypatch.setenv("FORENSIX_CORS_ORIGINS", '["http://localhost:3000"]')
     settings = Settings(_env_file=env_file)
     assert settings.database_url.host == "localhost"
@@ -63,7 +64,7 @@ def test_settings_from_environment(monkeypatch, tmp_path):
 @pytest.mark.parametrize("origin", ["*", "null", "http://localhost/path", "http://user@localhost"])
 def test_cors_requires_explicit_origin(origin):
     with pytest.raises(ValidationError):
-        Settings(postgres_password="test", forensix_cors_origins=[origin])
+        Settings(FORENSIX_API_PASSWORD="test", forensix_cors_origins=[origin])
 
 
 def test_cors_allowlist(client):

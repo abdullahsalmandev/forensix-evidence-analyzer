@@ -8,12 +8,16 @@ The workbench provides a dashboard, case-scoped route structure, display prefere
 Use Ubuntu Linux or an equivalent development environment with Docker Engine, the Compose plugin, and access to the Docker daemon. From the repository root:
 
 ```bash
-cp -n .env.example .env
-chmod 600 .env
-sed -i "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 32)/" .env
+python3 backend/scripts/init_db_credentials.py
 docker compose config --quiet
-docker compose up --build
+docker compose up -d --wait db
+docker compose run --build --rm provision
+docker compose run --rm migrate
+docker compose up --build -d --wait
 ```
+
+Existing Milestone 01 and 02 volumes use an in-place provisioning and migration procedure.
+[Existing-volume upgrade instructions](docs/DATABASE.md#upgrade-a-milestone-01-or-02-volume)
 
 | URL | Purpose |
 | --- | --- |
@@ -42,7 +46,7 @@ python3.12 -m venv .venv
 ## Current status
 
 The frontend workbench, versioned status API, PostgreSQL connectivity, Alembic infrastructure,
-and idle background worker are implemented. The UI includes persisted sidebar, density, and
+and idle background worker are implemented. Six domain tables and separated PostgreSQL identities are in place. The UI includes persisted sidebar, density, and
 timezone preferences. Case and analysis routes display their availability and context requirements. Authentication, cases, evidence ingestion,
 custody, job execution, forensic analysis, and reports are future milestones.
 Keep real evidence outside this development foundation until case authorization and evidence

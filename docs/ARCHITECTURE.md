@@ -6,7 +6,7 @@ The browser uses a React SPA. Vite proxies local development requests and Nginx 
 SPA in Compose, forwarding `/api/v1/` to the FastAPI service. FastAPI is the entry point for
 REST requests and will own authorization, case management, intake, and job scheduling. The
 worker is a separate process built from the same Python codebase. It currently checks PostgreSQL
-and emits a heartbeat in Compose. PostgreSQL will hold application records, job state, and
+and emits a heartbeat in Compose. PostgreSQL holds initial identity and case tables and will later hold job state and
 indexed results. PostgreSQL connects to the API and worker over an internal Compose network.
 
 ## Application boundaries
@@ -54,7 +54,12 @@ identifiers. Large binaries stay on disk.
 
 ## Database conventions
 
-Use PostgreSQL UUID primary and foreign keys for future domain records. Assign keys at creation,
+The bootstrap administrator provisions the application schema and independent PostgreSQL
+logins. Alembic runs under the schema owner. API readiness and worker heartbeat use their
+respective restricted identities. The current domain contains users, authentication sessions,
+cases, memberships, notes, and security audit events. [Database architecture](DATABASE.md)
+
+Use PostgreSQL UUID primary and foreign keys for domain records. Assign keys at creation,
 declare explicit referential actions, and index foreign keys used for joins or filtering. Use
 timezone-aware datetimes and PostgreSQL `TIMESTAMPTZ` in UTC. Services own transaction
 boundaries and commit only complete use cases. Use one session per request or worker unit of

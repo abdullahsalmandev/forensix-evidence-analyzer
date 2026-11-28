@@ -6,7 +6,7 @@ from threading import Event
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.core.config import Settings
+from app.core.config import WorkerSettings
 from app.core.logging import configure_logging
 from app.db.session import build_engine, check_connection
 
@@ -26,7 +26,7 @@ def main() -> int:
     heartbeat = Path(heartbeat_path) if heartbeat_path else None
     if heartbeat is not None:
         heartbeat.unlink(missing_ok=True)
-    engine = build_engine(Settings())
+    engine = build_engine(WorkerSettings())
     try:
         check_connection(engine)
         logger.info("worker_started")

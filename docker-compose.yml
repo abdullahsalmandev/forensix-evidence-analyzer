@@ -1,9 +1,6 @@
 x-python-env: &python-env
   POSTGRES_HOST: db
   POSTGRES_DB: ${POSTGRES_DB:-forensix}
-  POSTGRES_USER: ${POSTGRES_USER:-forensix}
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-  FORENSIX_CORS_ORIGINS: ${FORENSIX_CORS_ORIGINS:-[]}
 
 x-python-service: &python-service
   image: forensix-backend:local
@@ -39,6 +36,10 @@ services:
     <<: *python-service
     ports:
       - "127.0.0.1:8000:8000"
+    environment:
+      <<: *python-env
+      FORENSIX_API_PASSWORD: ${FORENSIX_API_PASSWORD:-}
+      FORENSIX_CORS_ORIGINS: ${FORENSIX_CORS_ORIGINS:-[]}
     networks: [app, data]
     volumes:
       - preserved:/storage/preserved
@@ -55,6 +56,7 @@ services:
     restart: on-failure
     environment:
       <<: *python-env
+      FORENSIX_WORKER_PASSWORD: ${FORENSIX_WORKER_PASSWORD:-}
       FORENSIX_WORKER_HEARTBEAT: /tmp/forensix-worker.heartbeat
     networks: [data]
     cpus: 1.0
@@ -68,6 +70,28 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+
+  provision:
+    <<: *python-service
+    profiles: [ops]
+    command: ["python", "-m", "app.db.provision"]
+    environment:
+      <<: *python-env
+      POSTGRES_USER: ${POSTGRES_USER:-forensix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      FORENSIX_MIGRATOR_PASSWORD: ${FORENSIX_MIGRATOR_PASSWORD:-}
+      FORENSIX_API_PASSWORD: ${FORENSIX_API_PASSWORD:-}
+      FORENSIX_WORKER_PASSWORD: ${FORENSIX_WORKER_PASSWORD:-}
+    networks: [data]
+
+  migrate:
+    <<: *python-service
+    profiles: [ops]
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *python-env
+      FORENSIX_MIGRATOR_PASSWORD: ${FORENSIX_MIGRATOR_PASSWORD:-}
+    networks: [data]
 
   db:
     image: postgres:16-bookworm

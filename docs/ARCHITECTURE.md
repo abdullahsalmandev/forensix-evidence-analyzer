@@ -1,0 +1,45 @@
+# Architecture
+
+## Runtime
+
+The browser uses a React SPA. Vite proxies local development requests and Nginx serves the built
+SPA in Compose, forwarding `/api/v1/` to the FastAPI service. FastAPI is the entry point for
+REST requests and will own authorization, case management, intake, and job scheduling. The
+worker is a separate process built from the same Python codebase. It currently checks PostgreSQL
+and emits a heartbeat in Compose. PostgreSQL will hold application records, job state, and
+indexed results. PostgreSQL connects to the API and worker over an internal Compose network.
+
+## Application boundaries
+
+- `api/v1` and `schemas` define HTTP contracts and runtime validation.
+- `core` owns settings and structured logs. `db` owns engine, metadata, and sessions.
+- `services`, `repositories`, and `models` will hold use cases, queries, and mappings.
+- `security` will own authentication, authorization, and custody primitives.
+- `forensic` will hold evidence readers and verifiable analysis. `workers` will manage execution
+  outside request lifetimes. `reporting` will produce reports from persisted, attributed results.
+- The frontend keeps rendering, data fetching, runtime response validation, and query state in
+  separate modules. The UI folder and class helper follow shadcn/ui conventions.
+
+## Evidence storage and planned flow
+
+Compose uses separate named volumes for PostgreSQL, preserved originals, and derivatives.
+The API can write to the preserved volume for future intake. The worker mounts originals
+read-only and can write derivatives. The API mounts derivatives read-only. The ignored
+`storage/` directory reserves paths for host-mode work. No application code uses evidence
+storage in this milestone.
+
+Future intake will stage data, calculate and verify SHA-256 and compatibility MD5, preserve an
+original under a system-generated identifier, and record custody and provenance. Authorized
+analysis will claim persistent jobs, read the preserved object, and persist attributable results
+and derivative locations. Findings and reports will reference those records and their source
+identifiers. Large binaries stay on disk.
+
+## Database conventions
+
+Use PostgreSQL UUID primary and foreign keys for future domain records. Assign keys at creation,
+declare explicit referential actions, and index foreign keys used for joins or filtering. Use
+timezone-aware datetimes and PostgreSQL `TIMESTAMPTZ` in UTC. Services own transaction
+boundaries and commit only complete use cases. Use one session per request or worker unit of
+work. Session dependency cleanup closes and rolls back pending work. Workers will use
+short-lived transactions to claim and finish jobs. Schema changes require reviewed Alembic
+revisions with an explicit upgrade procedure.

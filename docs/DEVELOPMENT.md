@@ -1,0 +1,108 @@
+# Development
+
+## Compose workflow
+
+Copy the root `.env.example` to `.env` and set a generated `POSTGRES_PASSWORD`. Compose
+sets `POSTGRES_HOST=db` inside the Python services. The API accepts an optional JSON array
+of exact origins through `FORENSIX_CORS_ORIGINS`, which defaults to `[]`.
+
+```bash
+docker compose config --quiet
+docker compose up --build --detach --wait
+docker compose ps
+docker compose exec backend alembic upgrade head
+docker compose exec backend alembic current
+curl -fsS http://127.0.0.1:8000/api/v1/health/ready
+curl -fsS http://127.0.0.1:3000/api/v1/health/ready
+docker compose logs backend worker
+docker compose down
+```
+
+Alembic currently has an empty revision chain. When adding models, import their modules in
+`migrations/env.py` so Alembic can see their metadata, then generate and review the migration
+with `alembic revision --autogenerate -m "describe change"`. Run upgrades explicitly from
+one process. PostgreSQL initializes its user and password on first use of a fresh volume.
+Changing the environment afterward requires updating the database credentials as well.
+Keep volume backups if local data matters.
+
+## Host-mode workflow
+
+Provision PostgreSQL 16 with a dedicated development database and role that owns it. Set
+`POSTGRES_HOST` and `POSTGRES_PORT` in the ignored root `.env` if the database uses a
+different address than `127.0.0.1:5432`. Compose keeps its database port private. Install
+dependencies from the repository root:
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/pip install -r backend/requirements-dev.txt
+(cd frontend && npm ci)
+```
+
+Run the API, frontend, and optional worker in separate terminals opened at the repository root:
+
+```bash
+(cd backend && ../.venv/bin/alembic upgrade head && ../.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log)
+(cd frontend && npm run dev)
+(cd backend && ../.venv/bin/python -m app.workers.main)
+```
+
+The Vite proxy defaults to `http://127.0.0.1:8000`. Override `FORENSIX_API_PROXY_TARGET`
+in `frontend/.env.local` for an alternate local backend. For direct browser connections set
+`VITE_API_BASE_URL` to a URL ending in `/api/v1` in the frontend environment before building,
+and add the frontend origin to the backend CORS list. Frontend variables prefixed with
+`VITE_` are public. FastAPI's default Swagger UI uses CDN assets. The OpenAPI JSON is served
+locally and works offline.
+
+```bash
+(cd backend && ../.venv/bin/ruff check . && ../.venv/bin/pytest)
+(cd frontend && npm run typecheck && npm run lint && npm test && npm run build)
+```
+
+Liveness can stay green during database failure. Inspect the readiness status and
+`database_unavailable` events if it returns HTTP 503. Check whether PostgreSQL is listening,
+its database and role match your configuration, and its password matches the initialized
+database. A local port conflict can be diagnosed by checking listeners on 3000 and 8000.
+
+## Forensic dependency compatibility
+
+Validated in a separate virtual environment on Ubuntu 24.04.5 LTS (amd64) with Python 3.12.3.
+All packages installed and all nine import checks passed. The pinned packages are optional
+and excluded from application images. Import checks establish loadability on this host.
+Verifying format support requires known-ground-truth fixtures and reader-specific tests.
+
+| Library | Imported module | Installed version | Import |
+| --- | --- | --- | --- |
+| pytsk3 | `pytsk3` | 20260715 | OK |
+| libewf-python | `pyewf` | 20260924 | OK |
+| python-magic | `magic` | 0.4.27 | OK |
+| yara-python | `yara` | 4.5.4 | OK |
+| python-registry | `Registry.Registry` | 1.3.1 | OK |
+| ExifRead | `exifread` | 3.5.1 | OK |
+| cryptography | `cryptography` | 50.0.2 | OK |
+| Jinja2 | `jinja2` | 3.1.6 | OK |
+| WeasyPrint | `weasyprint` | 70.0 | OK |
+
+For a fresh Ubuntu host, install `libmagic1t64`, `libpango-1.0-0`, `libpangoft2-1.0-0`,
+`libharfbuzz0b`, and `libharfbuzz-subset0` via apt as needed. A fallback for incompatible
+libewf wheels is Ubuntu's `python3-libewf` package with the matching system Python.
+See [Ubuntu's libewf bindings package](https://packages.ubuntu.com/noble/amd64/python/python3-libewf)
+and [WeasyPrint's Linux installation guide](https://doc.courtbouillon.org/weasyprint/latest/first_steps.html).
+
+```bash
+python3.12 -m venv .venv-forensic
+.venv-forensic/bin/pip install -r backend/requirements-forensic.txt
+.venv-forensic/bin/python backend/scripts/check_forensic_dependencies.py
+```
+
+The checker prints the import outcome and available version for each package and exits
+nonzero for any failure. The first sandboxed PyPI attempt reported `[Errno -2] Name or
+service not known`. Retrying with network access resolved installation.
+
+## Foundation verification
+
+Validation used Ubuntu 24.04.5, Python 3.12.3, Node.js 22, Docker Engine 29.9.2, and
+Docker Compose 5.7.0. The isolated Compose smoke test built the images, started all four
+services, and ran Alembic against real PostgreSQL. It confirmed worker shutdown on SIGTERM
+and the worker's read-only preserved mount and writable derivatives mount. Headless Chrome
+checked live API and database status, the application version, loading and HTTP error
+states, and an actual database outage. The Vite development proxy also returned live readiness.

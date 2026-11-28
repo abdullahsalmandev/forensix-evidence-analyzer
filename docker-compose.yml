@@ -1,0 +1,96 @@
+x-python-env: &python-env
+  POSTGRES_HOST: db
+  POSTGRES_DB: ${POSTGRES_DB:-forensix}
+  POSTGRES_USER: ${POSTGRES_USER:-forensix}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  FORENSIX_CORS_ORIGINS: ${FORENSIX_CORS_ORIGINS:-[]}
+
+x-python-service: &python-service
+  image: forensix-backend:local
+  build: ./backend
+  environment: *python-env
+  depends_on:
+    db:
+      condition: service_healthy
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+
+services:
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:3000:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [app]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    <<: *python-service
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks: [app, data]
+    volumes:
+      - preserved:/storage/preserved
+      - derived:/storage/derived:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    <<: *python-service
+    command: ["python", "-m", "app.workers.main"]
+    restart: on-failure
+    environment:
+      <<: *python-env
+      FORENSIX_WORKER_HEARTBEAT: /tmp/forensix-worker.heartbeat
+    networks: [data]
+    cpus: 1.0
+    mem_limit: 512m
+    pids_limit: 64
+    volumes:
+      - preserved:/storage/preserved:ro
+      - derived:/storage/derived
+    healthcheck:
+      test: ["CMD", "python", "-c", "from pathlib import Path; import time; raise SystemExit(time.time() - Path('/tmp/forensix-worker.heartbeat').stat().st_mtime > 15)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-forensix}
+      POSTGRES_USER: ${POSTGRES_USER:-forensix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: UTC
+    networks: [data]
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  app:
+  data:
+    internal: true
+
+volumes:
+  postgres:
+  preserved:
+  derived:

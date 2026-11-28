@@ -1,0 +1,41 @@
+# Security model
+
+## Trust boundaries and threats
+
+Treat every evidence file, filesystem image, metadata field, filename, report value, and
+parser output as untrusted. The browser is outside the server authorization boundary.
+Threats include malicious files targeting parser bugs, path traversal, resource exhaustion,
+cross-case access, alteration of original evidence, forged provenance, and disclosure
+through logs, Git, reports, or outbound traffic.
+
+## Controls in this milestone
+
+- Compose publishes the frontend and API on IPv4 loopback. PostgreSQL has no published port.
+  The worker and database attach only to the internal data network. The local Compose
+  setup shares PostgreSQL’s bootstrap role between the API and worker. Separate least-privilege
+  roles are planned before handling investigation data.
+- API CORS accepts an explicit list of HTTP(S) origins and defaults to an empty allowlist.
+  Error responses include a server-generated request ID and a generic message.
+- Application logs record UTC timestamps, request methods, status codes, and error types.
+  Uvicorn and Nginx access logs are disabled in the provided container configurations.
+- The API, frontend, and worker run with non-root users, dropped capabilities, and
+  no-new-privileges. The API and worker use read-only container roots and bounded scratch
+  space. The worker has CPU, memory, and process limits.
+- The worker receives a read-only preserved evidence volume and a distinct writable
+  derivatives volume. Git and build context exclusions cover secrets and generated data.
+- The API exposes status and identity endpoints. Keep deployment local while access controls
+  are under development.
+
+## Evidence invariants for future work
+
+- Preserve originals byte for byte. Analyzers use read-only readers. Never execute evidence.
+- Use SHA-256 as the primary integrity digest. Calculate MD5 for forensic interoperability.
+- Use server-generated storage identifiers and path containment. Reject traversal and unsafe
+  links. Keep derivatives separate and trace every result to source evidence and its location.
+- Enforce case-level authorization on the server before access, processing, or export.
+- Keep custody events append-only and hash-chained. Add Ed25519-signed checkpoints and key
+  management with a verification procedure.
+- Control parser privileges, resources, filesystem access, and outbound access. Keep evidence
+  contents local and keep credentials and investigation details out of general logs.
+- Report unavailable features and incomplete analysis explicitly. Never fabricate forensic
+  results. Validate claims against known-ground-truth fixtures before enabling a capability.

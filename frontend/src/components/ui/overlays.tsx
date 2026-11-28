@@ -18,7 +18,7 @@ export function DropdownMenu({ label, items }: {
       onKeyDown={(event) => { if (event.key === 'Escape' && details.current?.open) close() }}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false }}>
       <summary ref={trigger} className={buttonClasses('secondary', 'list-none')}>
-        {label}<ChevronDown aria-hidden="true" size={14} />
+        <span className="max-w-24 truncate sm:max-w-44">{label}</span><ChevronDown className="shrink-0" aria-hidden="true" size={14} />
       </summary>
       <ul aria-label={label} className="absolute right-0 z-20 mt-1 min-w-44 rounded-md border border-line bg-elevated p-1 shadow-lg">
         {items.map((item) => (

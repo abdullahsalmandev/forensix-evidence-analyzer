@@ -26,8 +26,9 @@ through logs, Git, reports, or outbound traffic.
   space. The worker has CPU, memory, and process limits.
 - The worker receives a read-only preserved evidence volume and a distinct writable
   derivatives volume. Git and build context exclusions cover secrets and generated data.
-- The API exposes status and identity endpoints. Keep deployment local while access controls
-  are under development.
+- Public health endpoints expose minimal status. Protected endpoints resolve authentication,
+  active sessions, and roles in PostgreSQL. The API enforces an exact origin and a signed CSRF
+  proof on privileged mutations. [Authentication controls](AUTHENTICATION.md)
 - The frontend persists only sidebar, density, and timezone preferences. URLs are routing
   input and do not establish case access. System status reads the existing public endpoints.
 

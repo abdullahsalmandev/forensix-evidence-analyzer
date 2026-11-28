@@ -39,7 +39,7 @@ def test_credentials_preserve_existing_bootstrap_and_are_idempotent(tmp_path):
     passwords = [
         re.search(rf"^{key}=([0-9a-f]{{64}})$", first, re.M).group(1) for key in PASSWORD_KEYS[1:]
     ]
-    assert len(set(passwords)) == 3
+    assert len(set(passwords)) == len(PASSWORD_KEYS) - 1
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     initialize(path, existing=True)
     assert path.read_text() == first

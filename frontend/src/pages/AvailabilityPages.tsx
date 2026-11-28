@@ -25,20 +25,6 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
   )
 }
 
-export function AdministrationPage() {
-  const route = globalRoutes.administration
-  return (
-    <>
-      <PageHeader title={route.label} icon={route.icon} description="Manage investigator access and roles." />
-      <Panel aria-labelledby="administration-workspace">
-        <SectionHeader id="administration-workspace" title="Access management" icon={route.icon} />
-        <EmptyState title="Administration unavailable" icon={LockKeyhole}
-          description="Access management will be available once authentication and roles are implemented." />
-      </Panel>
-    </>
-  )
-}
-
 export function NotFoundPage() {
   return (
     <>

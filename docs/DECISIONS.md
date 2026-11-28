@@ -46,3 +46,11 @@ grants for upcoming identity and case services. The worker receives connection a
 only. Preserve historical relationships with restrictive foreign keys and maintain
 revoked memberships as distinct rows. Use a PostgreSQL sequence for case numbers
 and insert-only API permissions for security audit events. [Database specification](DATABASE.md)
+
+## 008 · Cookie authentication with server-side sessions
+
+**Accepted.** Issue short-lived HS256 access tokens and opaque rotating refresh tokens.
+Retain spent digests until session expiry and revoke the token family on reuse. Check live
+user and session state on protected requests. Use signed origin-bound CSRF handling for
+browser writes, PostgreSQL-backed throttling, and an interactive bootstrap command.
+[Authentication specification](AUTHENTICATION.md)

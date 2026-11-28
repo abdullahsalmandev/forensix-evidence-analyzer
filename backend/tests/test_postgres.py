@@ -14,6 +14,7 @@ from app.db.session import build_engine
 from app.main import create_app
 from app.models import SecurityAuditEvent, User
 from app.models.common import AuditOutcome, UserRole
+from app.security.config import AuthSettings
 
 pytestmark = pytest.mark.postgres
 
@@ -119,7 +120,7 @@ def test_runtime_settings_and_permissions(settings, engines):
             assert connection.scalar(text("SHOW search_path")).replace(" ", "") == (
                 "pg_catalog,forensix,pg_temp"
             )
-    with TestClient(create_app(settings[0])) as client:
+    with TestClient(create_app(settings[0], AuthSettings(signing_secret="11" * 32))) as client:
         assert client.get("/api/v1/health/ready").json() == {"status": "ready"}
         with client.app.state.engine.connect() as connection:
             assert connection.scalar(text("SELECT current_user")) == "forensix_api"
@@ -129,7 +130,7 @@ def test_migrator_owns_schema_and_alembic_revision(engines):
     with engines[2].connect() as connection:
         assert (
             connection.scalar(text("SELECT version_num FROM forensix.alembic_version"))
-            == "0001_domain_schema"
+            == "0002_authentication"
         )
         owner = connection.scalar(
             text("SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'forensix'")

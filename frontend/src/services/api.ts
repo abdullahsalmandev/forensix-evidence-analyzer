@@ -3,9 +3,12 @@ const apiBase = (import.meta.env?.VITE_API_BASE_URL || '/api/v1').replace(/\/$/,
 export class HttpError extends Error {
   readonly status: number
 
-  constructor(status: number) {
+  readonly retryAfter: number | null
+
+  constructor(status: number, retryAfter: number | null = null) {
     super(`Unexpected HTTP status ${status}`)
     this.status = status
+    this.retryAfter = retryAfter
   }
 }
 
@@ -13,12 +16,22 @@ export class UnavailableError extends HttpError {}
 export class NetworkError extends TypeError {}
 export class InvalidResponseError extends Error {}
 
-async function get(path: string, signal?: AbortSignal): Promise<unknown> {
+export async function request(
+  path: string, init: RequestInit = {}, sameOrigin = false,
+): Promise<unknown> {
+  if (sameOrigin && new URL(apiBase, window.location.origin).origin !== window.location.origin) {
+    throw new NetworkError('Authentication requires a same-origin API')
+  }
+  const { signal } = init
+  const headers = new Headers(init.headers)
+  headers.set('Accept', 'application/json')
   let response: Response
   try {
     response = await fetch(`${apiBase}${path}`, {
+      ...init,
+      ...(sameOrigin ? { redirect: 'error', credentials: 'same-origin' } : {}),
       signal: AbortSignal.any([AbortSignal.timeout(10_000), ...(signal ? [signal] : [])]),
-      headers: { Accept: 'application/json' },
+      headers,
       cache: 'no-store',
     })
   } catch (error) {
@@ -26,7 +39,11 @@ async function get(path: string, signal?: AbortSignal): Promise<unknown> {
     throw new NetworkError('Unable to reach the service', { cause: error })
   }
   if ([502, 503, 504].includes(response.status)) throw new UnavailableError(response.status)
-  if (!response.ok) throw new HttpError(response.status)
+  if (!response.ok) {
+    const retryAfter = Number(response.headers.get('Retry-After'))
+    throw new HttpError(response.status, retryAfter > 0 ? retryAfter : null)
+  }
+  if (response.status === 204) return null
   try {
     return await response.json()
   } catch {
@@ -35,7 +52,7 @@ async function get(path: string, signal?: AbortSignal): Promise<unknown> {
 }
 
 export async function getHealth(signal?: AbortSignal) {
-  const data = await get('/health', signal)
+  const data = await request('/health', { signal })
   if (
     !data || typeof data !== 'object' ||
     !('status' in data) || data.status !== 'healthy' ||
@@ -48,7 +65,7 @@ export async function getHealth(signal?: AbortSignal) {
 }
 
 export async function getReadiness(signal?: AbortSignal) {
-  const data = await get('/health/ready', signal)
+  const data = await request('/health/ready', { signal })
   if (!data || typeof data !== 'object' || !('status' in data) || data.status !== 'ready') {
     throw new InvalidResponseError('Invalid readiness response')
   }
@@ -56,7 +73,7 @@ export async function getReadiness(signal?: AbortSignal) {
 }
 
 export async function getSystemInfo(signal?: AbortSignal) {
-  const data = await get('/system/info', signal)
+  const data = await request('/system/info', { signal })
   if (
     !data || typeof data !== 'object' ||
     !('name' in data) || typeof data.name !== 'string' || !data.name ||

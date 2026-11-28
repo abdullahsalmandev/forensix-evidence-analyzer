@@ -5,6 +5,15 @@ import { expect, test, type Page } from '@playwright/test'
 const health = { status: 'healthy', service: 'forensix-api', version: '0.1.0' }
 const info = { name: 'ForensiX', version: '0.1.0' }
 
+const profile = {
+  id: 'test-administrator', username: 'test_admin', display_name: 'Test administrator',
+  role: 'ADMINISTRATOR', email: 'admin@example.test', is_active: true, must_change_password: false,
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: profile }))
+})
+
 async function mockHealth(page: Page) {
   await page.route('**/api/v1/health', (route) => route.fulfill({ json: health }))
   await page.route('**/api/v1/health/ready', (route) => route.fulfill({ json: { status: 'ready' } }))
@@ -81,10 +90,12 @@ test('case navigation stays unavailable and all case deep links resolve safely',
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
 })
 
-test('administration and unknown routes present honest availability', async ({ page }) => {
+test('administration and unknown routes present their correct views', async ({ page }) => {
   await mockHealth(page)
+  await page.route('**/api/v1/users?*', (route) => route.fulfill({ json: { items: [], total: 0, page_size: 20 } }))
   await page.goto('/administration')
-  await expect(page.getByRole('heading', { name: 'Administration unavailable' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'User management' })).toBeVisible()
+  await expect(page.getByText('No accounts match the selected filters.')).toBeVisible()
   await page.goto('/cases/unverified-id/unknown-module')
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
   await page.getByRole('link', { name: 'Back to Dashboard' }).click()
@@ -94,7 +105,7 @@ test('administration and unknown routes present honest availability', async ({ p
 test('health shows loading before all three checks settle', async ({ page }) => {
   let release!: () => void
   const pending = new Promise<void>((resolve) => { release = resolve })
-  await page.route('**/api/v1/**', async (route) => {
+  await page.route('**/api/v1/{health,health/ready,system/info}', async (route) => {
     await pending
     const pathname = new URL(route.request().url()).pathname
     const json = pathname.endsWith('/ready') ? { status: 'ready' } : pathname.endsWith('/info') ? info : health
@@ -192,7 +203,11 @@ test('live deployment integrates real health, information, and readiness respons
     expect(response.ok()).toBe(true)
     expect(response.headers()['x-request-id']).toBeTruthy()
   }
+  await page.unroute('**/api/v1/auth/me')
   await page.goto('/system')
+  await page.getByLabel('Username').fill(process.env.FORENSIX_TEST_ADMIN_USERNAME ?? '')
+  await page.getByLabel('Password', { exact: true }).fill(process.env.FORENSIX_TEST_ADMIN_PASSWORD ?? '')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page.getByRole('region', { name: 'API liveness' }).getByRole('status')).toHaveText('Healthy')
   await expect(page.getByRole('region', { name: 'Database readiness' }).getByRole('status')).toHaveText('Ready')
   await expect(page.getByRole('region', { name: 'Application information' })).toContainText('ForensiX')

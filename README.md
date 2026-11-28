@@ -16,11 +16,15 @@ docker compose run --rm migrate
 docker compose up --build -d --wait
 ```
 
+Create the first Administrator interactively after starting the stack. Open the login page
+after setup. [Authentication setup and Milestone 03 upgrade](docs/AUTHENTICATION.md#setup)
+
 Existing Milestone 01 and 02 volumes use an in-place provisioning and migration procedure.
 [Existing-volume upgrade instructions](docs/DATABASE.md#upgrade-a-milestone-01-or-02-volume)
 
 | URL | Purpose |
 | --- | --- |
+| http://127.0.0.1:3000/login | Sign in |
 | http://127.0.0.1:3000/dashboard | ForensiX dashboard |
 | http://127.0.0.1:3000/system | Live System Health |
 | http://127.0.0.1:8000/docs | API documentation |
@@ -47,7 +51,7 @@ python3.12 -m venv .venv
 
 The frontend workbench, versioned status API, PostgreSQL connectivity, Alembic infrastructure,
 and idle background worker are implemented. Six domain tables and separated PostgreSQL identities are in place. The UI includes persisted sidebar, density, and
-timezone preferences. Case and analysis routes display their availability and context requirements. Authentication, cases, evidence ingestion,
+timezone preferences. Case and analysis routes display their availability and context requirements. Authentication, user administration, and session management are implemented. Case management, evidence ingestion,
 custody, job execution, forensic analysis, and reports are future milestones.
 Keep real evidence outside this development foundation until case authorization and evidence
 preservation controls are implemented. See the [architecture](docs/ARCHITECTURE.md),

@@ -10,6 +10,7 @@ from tempfile import NamedTemporaryFile
 ROOT = Path(__file__).resolve().parents[2]
 PASSWORD_KEYS = (
     "POSTGRES_PASSWORD",
+    "FORENSIX_AUTH_SIGNING_SECRET",
     "FORENSIX_MIGRATOR_PASSWORD",
     "FORENSIX_API_PASSWORD",
     "FORENSIX_WORKER_PASSWORD",

@@ -28,6 +28,8 @@ review workflow. Commit or push only when requested.
   `error.code`, `error.message`, and `error.request_id` envelope for API errors and
   propagate the server correlation ID via `X-Request-ID`. Return generic public errors
   and log event types without sensitive details.
+- Keep authentication tokens in HttpOnly cookies. Use the centralized session and role
+  dependencies and enforce the signed CSRF contract on cookie-authenticated mutations.
 - Enforce authorization in backend use cases. Keep identifiers and transaction boundaries
   explicit. Use UUIDs for domain IDs, declared foreign keys, and timezone-aware UTC timestamps.
   Scope sessions to a request or worker unit of work. Services control commits.

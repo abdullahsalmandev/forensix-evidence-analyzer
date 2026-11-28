@@ -46,7 +46,7 @@ Prepare the host database before launching the runtime processes:
 Run the API, frontend, and optional worker in separate terminals opened at the repository root:
 
 ```bash
-(cd backend && ../.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log)
+(cd backend && ../.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers)
 (cd frontend && npm run dev)
 (cd backend && ../.venv/bin/python -m app.workers.main)
 ```
@@ -110,6 +110,13 @@ services, and ran Alembic against real PostgreSQL. It confirmed worker shutdown 
 and the worker's read-only preserved mount and writable derivatives mount. Headless Chrome
 checked live API and database status, the application version, loading and HTTP error
 states, and an actual database outage. The Vite development proxy also returned live readiness.
+
+## Authentication development
+
+Use the frontend's same-origin API proxy for cookie authentication and configure
+`FORENSIX_AUTH_ORIGIN` for the exact frontend URL. The backend requires the generated
+`FORENSIX_AUTH_SIGNING_SECRET`. Run first-administrator initialization on a fresh database
+before testing the signed-in UI. [Setup and browser validation](AUTHENTICATION.md)
 
 ## Frontend workbench
 

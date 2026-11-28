@@ -45,6 +45,7 @@ class User(UUIDKey, Timestamps, Base):
     email: Mapped[str] = mapped_column(String(254), nullable=False)
     display_name: Mapped[str] = mapped_column(String(160), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(512), nullable=False, deferred=True)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     role: Mapped[UserRole] = mapped_column(Enum(UserRole, native_enum=False, length=16))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -1,11 +1,15 @@
 import { Folder, PanelLeft } from 'lucide-react'
-import { Link, matchPath, Outlet, useLocation } from 'react-router-dom'
+import { Link, matchPath, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useRef } from 'react'
 import { Sidebar } from '../components/shared/Sidebar'
 import { StatusBar } from '../components/shared/StatusBar'
 import { IconButton } from '../components/ui/controls'
 import { Breadcrumbs } from '../components/ui/display'
 import { StatusBadge } from '../components/ui/StatusBadge'
+import { DropdownMenu } from '../components/ui/overlays'
+import { useToast } from '../hooks/toast-context'
+import { displayRole, protectedWrite } from '../features/auth/client'
+import { useAuth } from '../features/auth/context'
 import { useActiveCase } from '../features/cases/context'
 import { usePreferences } from '../hooks/preferences-context'
 import { useSidebar } from '../hooks/useSidebar'
@@ -25,11 +29,23 @@ function useBreadcrumbs(pathname: string) {
   }
 
   const route = Object.values(globalRoutes).find((entry) => matchPath(entry.path, pathname))
-  return [{ label: 'Workspace', href: globalRoutes.dashboard.path }, { label: route?.label ?? 'Page unavailable' }]
+  return [{ label: 'Workspace', href: globalRoutes.dashboard.path }, { label: route?.label ?? (pathname === '/account' ? 'Account' : 'Page unavailable') }]
 }
 
 export function AppLayout() {
   const { pathname } = useLocation()
+  const auth = useAuth()
+  const navigate = useNavigate()
+  const notify = useToast()
+
+  async function signOut() {
+    try {
+      await protectedWrite('/auth/logout', 'POST')
+      auth.accept(null)
+    } catch {
+      notify('Sign-out could not be confirmed. Try again.')
+    }
+  }
   const breadcrumbs = useBreadcrumbs(pathname)
   const health = useSystemHealth()
   const { preferences } = usePreferences()
@@ -67,6 +83,12 @@ export function AppLayout() {
             <Link to={globalRoutes.system.path} aria-label="Open System Health" className="rounded">
               <StatusBadge state={health.backend.state} name="API" />
             </Link>
+            {auth.user && <DropdownMenu label={`${auth.user.display_name} · ${displayRole(auth.user.role)}`}
+              items={[
+                { label: 'Account and sessions', onSelect: () => navigate('/account') },
+                { label: 'Change password', onSelect: () => navigate('/change-password') },
+                { label: 'Sign out', onSelect: () => void signOut() },
+              ]} />}
           </div>
         </header>
         <main id="workspace-content" ref={content} tabIndex={-1}

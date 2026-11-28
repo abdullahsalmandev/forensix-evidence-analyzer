@@ -7,6 +7,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.core.config import Settings
 from app.main import create_app
+from app.security.config import AuthSettings
 
 
 @pytest.fixture
@@ -16,7 +17,8 @@ def client():
             FORENSIX_API_PASSWORD="example-sensitive-value",
             postgres_host="private-database",
             forensix_cors_origins=["http://localhost:3000"],
-        )
+        ),
+        AuthSettings(signing_secret="11" * 32),
     )
 
     @app.get("/api/v1/test-failure")

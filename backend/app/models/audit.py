@@ -10,15 +10,35 @@ from app.db.names import APP_SCHEMA
 from app.models.common import AuditOutcome, UUIDKey, allowed_values
 from app.models.identity import User
 
+AUDIT_EVENT_TYPES = (
+    "LOGIN_SUCCEEDED",
+    "LOGIN_FAILED",
+    "SESSION_REVOKED",
+    "USER_CREATED",
+    "USER_DEACTIVATED",
+    "ROLE_CHANGED",
+    "AUTHORIZATION_DENIED",
+    "CASE_ACCESS_GRANTED",
+    "CASE_ACCESS_REVOKED",
+    "INITIAL_ADMIN_CREATED",
+    "LOGIN_THROTTLED",
+    "SESSION_CREATED",
+    "REFRESH_TOKEN_REUSE_DETECTED",
+    "LOGOUT",
+    "LOGOUT_ALL",
+    "PASSWORD_CHANGED",
+    "PASSWORD_RESET",
+    "USER_UPDATED",
+    "USER_ACTIVATED",
+)
+
 
 class SecurityAuditEvent(UUIDKey, Base):
     __tablename__ = "security_audit_events"
     __table_args__ = (
         allowed_values("outcome", AuditOutcome),
         CheckConstraint(
-            "event_type IN ('LOGIN_SUCCEEDED', 'LOGIN_FAILED', 'SESSION_REVOKED', "
-            "'USER_CREATED', 'USER_DEACTIVATED', 'ROLE_CHANGED', 'AUTHORIZATION_DENIED', "
-            "'CASE_ACCESS_GRANTED', 'CASE_ACCESS_REVOKED')",
+            f"event_type IN {AUDIT_EVENT_TYPES}",
             name="event_type",
         ),
         CheckConstraint(

@@ -13,11 +13,14 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
+from app.api.v1 import auth, users
 from app.api.v1.routes import router
 from app.core.config import APPLICATION, VERSION, Settings
 from app.core.logging import configure_logging
 from app.db.session import build_engine
 from app.schemas.system import ErrorDetail, ErrorResponse
+from app.security.config import AuthSettings
+from app.security.passwords import create_dummy_hash
 
 logger = logging.getLogger("forensix.api")
 
@@ -34,15 +37,26 @@ def error_response(
     return JSONResponse(payload.model_dump(), status_code=status, headers=headers)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    auth_settings: AuthSettings | None = None,
+) -> FastAPI:
     settings = settings if settings is not None else Settings()
+
+    auth_settings = auth_settings if auth_settings is not None else AuthSettings()
+    if auth_settings.signing_secret == settings.database_password:
+        raise ValueError("Authentication and database credentials must differ")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure_logging()
         engine = build_engine(settings)
+        app.state.auth_settings = auth_settings
+        app.state.dummy_hash = create_dummy_hash()
         app.state.engine = engine
-        app.state.session_factory = sessionmaker(bind=engine, autoflush=False)
+        app.state.session_factory = sessionmaker(
+            bind=engine, autoflush=False, expire_on_commit=False
+        )
         logger.info("api_started")
         try:
             yield
@@ -52,6 +66,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title=APPLICATION, version=VERSION, lifespan=lifespan)
     app.include_router(router)
+    app.include_router(auth.router, prefix="/api/v1")
+    app.include_router(users.router, prefix="/api/v1")
 
     @app.middleware("http")
     async def correlate(request: Request, call_next: RequestResponseEndpoint) -> Response:

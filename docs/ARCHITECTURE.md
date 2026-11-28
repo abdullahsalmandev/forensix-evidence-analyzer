@@ -20,6 +20,13 @@ indexed results. PostgreSQL connects to the API and worker over an internal Comp
 - The frontend keeps rendering, data fetching, runtime response validation, and query state in
   separate modules. The UI folder and class helper follow shadcn/ui conventions.
 
+## Authentication boundary
+
+The API authenticates cookie-based requests against PostgreSQL under the restricted API
+identity. JWTs refer to revocable sessions and roles are resolved from current user state.
+The frontend keeps protected queries in memory and coordinates refresh between tabs.
+[Authentication architecture](AUTHENTICATION.md)
+
 ## Frontend workbench
 
 React Router resolves the dashboard, cases, administration, settings, and System Health

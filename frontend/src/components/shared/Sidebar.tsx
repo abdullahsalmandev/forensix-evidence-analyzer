@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, LockKeyhole, ShieldCheck } from 'lucide-react'
 import { Link, matchPath, NavLink, useLocation } from 'react-router-dom'
+import { useAuth } from '../../features/auth/context'
 import { useActiveCase } from '../../features/cases/context'
 import { cn } from '../../lib/utils'
 import { caseHref, casePath, globalRoutes, navigationGroups } from '../../navigation/routes'
@@ -9,6 +10,7 @@ import { Tooltip } from '../ui/Tooltip'
 export function Sidebar({ collapsed, toggle }: { collapsed: boolean; toggle: () => void }) {
   const { pathname } = useLocation()
   const activeCase = useActiveCase()
+  const { user } = useAuth()
   return (
     <aside className="flex min-h-0 flex-col border-r border-line bg-sidebar">
       <div className={cn('flex h-16 shrink-0 items-center border-b border-line', collapsed ? 'justify-center' : 'px-4')}>
@@ -25,7 +27,7 @@ export function Sidebar({ collapsed, toggle }: { collapsed: boolean; toggle: () 
             {collapsed ? <div aria-hidden="true" className="mx-2 mb-2 border-t border-line first:mt-0" />
               : <div className="px-2 pb-1.5 text-[0.66rem] font-semibold tracking-widest text-muted uppercase">{group.label}</div>}
             <ul className="space-y-px">
-              {group.items.map((item) => {
+              {group.items.filter((item) => item.path !== globalRoutes.administration.path || user?.role === 'ADMINISTRATOR').map((item) => {
                 const scoped = 'description' in item
                 const pattern = scoped ? `${casePath}/${item.path}` : item.path
                 const selected = matchPath(pattern, pathname) !== null

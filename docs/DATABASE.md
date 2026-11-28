@@ -11,7 +11,7 @@ revision in `forensix.alembic_version`.
 | --- | --- | --- | --- |
 | Bootstrap administrator (`POSTGRES_USER`) | Yes | Administrative control | Provisioning and authorized database administration. Receives the bootstrap password in `db` and the explicit `provision` command. |
 | `forensix_migrator` | Yes | Owner | Owns objects it creates and applies migrations and grants. Receives only the migration password. |
-| `forensix_api` | Yes | Usage | Reads and inserts users, sessions, cases, memberships, and notes. Updates selected columns on users, sessions, cases, and membership revocation. Appends audit events using prescribed columns. Can call `nextval` on the case sequence. |
+| `forensix_api` | Yes | Usage | Reads and inserts users, sessions, cases, memberships, and notes. Updates selected columns on users, sessions, cases, and membership revocation. Rotates refresh digests and maintains login counters. Appends audit events using prescribed columns. Can call `nextval` on the case sequence. |
 | `forensix_worker` | Yes | No access | Connectivity checks only. Future job-table privileges require explicit migrations. |
 | `PUBLIC` | No grant on this database | No grant on `public` or `forensix` | No application table grants. |
 
@@ -100,10 +100,11 @@ ORM updates set `updated_at`. Raw updates must set it explicitly.
   insert notes. A future editing implementation must retain revisions with authenticated
   actors and associated custody events before adding edit privileges. Indexes cover
   `(case_id, created_at)` and author.
-- **Security audit.** The allowed event types are `LOGIN_SUCCEEDED`, `LOGIN_FAILED`,
+- **Security audit.** The original event types in revision 0001 are `LOGIN_SUCCEEDED`, `LOGIN_FAILED`,
   `SESSION_REVOKED`, `USER_CREATED`, `USER_DEACTIVATED`, `ROLE_CHANGED`,
   `AUTHORIZATION_DENIED`, `CASE_ACCESS_GRANTED`, and `CASE_ACCESS_REVOKED`. Outcomes
-  are `SUCCESS`, `FAILURE`, and `DENIED`. Target types are `USER`, `AUTH_SESSION`,
+  are `SUCCESS`, `FAILURE`, and `DENIED`. Revision 0002 adds events listed in
+  [Authentication](AUTHENTICATION.md#auditing-and-limits). Target types are `USER`, `AUTH_SESSION`,
   `CASE`, and `CASE_MEMBER`. A target ID requires a type. The target UUID is polymorphic.
   Details accept only an object with known reason codes and fixed old/new role values.
   This excludes arbitrary payloads from metadata. Future writers must select fields from
@@ -193,7 +194,9 @@ the provisioned schema and roles.
 
 ## Current limits
 
-Authentication and case authorization services are future work. No users are seeded.
+Authentication and administrator account management are implemented. Initial account setup
+requires an interactive operator command. Case authorization is future work.
+[Authentication and revision 0002](AUTHENTICATION.md)
 The worker owns no job table privileges, and readiness checks report connectivity
 without asserting that migrations have been applied. Security audit permissions and
 field constraints support future event writers. They do not provide cryptographic custody.

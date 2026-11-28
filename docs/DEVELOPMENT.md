@@ -106,3 +106,54 @@ services, and ran Alembic against real PostgreSQL. It confirmed worker shutdown 
 and the worker's read-only preserved mount and writable derivatives mount. Headless Chrome
 checked live API and database status, the application version, loading and HTTP error
 states, and an actual database outage. The Vite development proxy also returned live readiness.
+
+## Frontend workbench
+
+`/` redirects to `/dashboard`. Global routes include `/cases`, `/administration`,
+`/settings`, and `/system`. The case workspace is `/cases/:caseId` and has these subroutes:
+
+| Purpose | Subroutes |
+| --- | --- |
+| Evidence and files | `evidence`, `files`, `deleted-files`, `carving` |
+| Analysis | `signatures`, `hashes`, `yara`, `artifacts`, `timeline`, `search`, `findings` |
+| Accountability | `custody`, `reports` |
+
+Future modules return an availability screen with their purpose and required case context.
+Arbitrary case URLs never establish context. Unknown routes render the SPA's not-found view.
+See the [frontend component conventions](../frontend/src/README.md).
+
+The shell polls the existing public health endpoints while visible. System Health also
+supports a manual refresh. Each check retains its last successful timestamp for the current
+session. Dashboard counts remain unavailable until a supported backend can supply them.
+Worker health is outside the current frontend status API.
+
+For browser tests, use Playwright's Chromium, or set `FORENSIX_CHROME_PATH` to a compatible
+local Chrome binary. The default test run starts an isolated Vite server and uses test-only
+health responses for reproducible loading and failure coverage.
+
+```bash
+cd frontend
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npx playwright install chromium
+npm run test:browser
+```
+
+To test the production frontend against a running Compose deployment:
+
+```bash
+cd frontend
+FORENSIX_TEST_URL=http://127.0.0.1:3000 FORENSIX_LIVE_HEALTH=1 npm run test:browser
+```
+
+Set `FORENSIX_SCREENSHOT_DIR` to capture the live dashboard, System Health, Cases, File
+Explorer availability screen, and Settings during the browser suite.
+
+Milestone 02 browser validation covered 1920, 1440, 1280, 820, and 390 pixel widths.
+The production smoke test used spare loopback ports 3300 (frontend) and 8300 (API) because
+port 8000 was occupied on the development host. The checked-in Compose configuration
+retains its normal ports. Stopping the isolated PostgreSQL service left API liveness healthy,
+preserved the previous readiness timestamp, and the page recovered through polling.

@@ -8,7 +8,7 @@ Threats include malicious files targeting parser bugs, path traversal, resource 
 cross-case access, alteration of original evidence, forged provenance, and disclosure
 through logs, Git, reports, or outbound traffic.
 
-## Controls in this milestone
+## Current controls
 
 - Compose publishes the frontend and API on IPv4 loopback. PostgreSQL has no published port.
   The worker and database attach only to the internal data network. The local Compose
@@ -25,6 +25,8 @@ through logs, Git, reports, or outbound traffic.
   derivatives volume. Git and build context exclusions cover secrets and generated data.
 - The API exposes status and identity endpoints. Keep deployment local while access controls
   are under development.
+- The frontend persists only sidebar, density, and timezone preferences. URLs are routing
+  input and do not establish case access. System status reads the existing public endpoints.
 
 ## Evidence invariants for future work
 

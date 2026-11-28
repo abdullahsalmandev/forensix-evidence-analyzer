@@ -29,3 +29,11 @@ Enable individual readers and parsers once tests confirm actual behavior on know
 **Accepted.** Run Alembic explicitly from a single operator process. API liveness checks the
 HTTP process. Readiness executes a database query, and the worker heartbeat confirms a
 recent successful database check. The foundation contains zero domain revisions.
+
+## 006 · Frontend workbench and case context
+
+**Accepted.** Use centralized route and navigation definitions with a common workbench shell.
+Render a concise availability state for each future case module. Resolve case context
+from authorized backend data when available. Store only display preferences in localStorage.
+Build on Tailwind tokens and native controls to keep the current frontend stack. Use browser
+automation for navigation, layout, keyboard workflows, and health integration.

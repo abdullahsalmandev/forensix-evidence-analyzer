@@ -20,6 +20,24 @@ indexed results. PostgreSQL connects to the API and worker over an internal Comp
 - The frontend keeps rendering, data fetching, runtime response validation, and query state in
   separate modules. The UI folder and class helper follow shadcn/ui conventions.
 
+## Frontend workbench
+
+React Router resolves the dashboard, cases, administration, settings, and System Health
+inside a shared application shell. The shell owns the scrollable navigation, breadcrumbs,
+workspace viewport, status bar, and health query observers. TanStack Query tracks
+liveness, readiness, and system information independently. The liveness and readiness
+timestamps reflect their respective last verified responses.
+
+`frontend/src/navigation/routes.ts` defines navigation metadata and case module routes.
+The case workspace boundary receives a candidate case identifier from routing and compares
+it with the separately resolved case context. The context has no current source of case data.
+A future backend integration must supply an authorized case before case actions can become
+available. The server owns authorization.
+
+Tailwind semantic tokens and native UI primitives define the visual and interaction language.
+UI preferences are isolated from query state and stored in the browser. The workspace
+clock and health timestamps default to UTC.
+
 ## Evidence storage and planned flow
 
 Compose uses separate named volumes for PostgreSQL, preserved originals, and derivatives.

@@ -1,21 +1,23 @@
 import { cn } from '../../lib/utils'
 import type { ServiceStatus } from '../../types/system'
+import { Badge } from './display'
 
 const appearances = {
-  waiting: ['Checking', 'text-slate-300'],
-  connected: ['Connected', 'text-emerald-300'],
-  unavailable: ['Unavailable', 'text-amber-300'],
-  error: ['Check failed', 'text-red-300'],
+  waiting: ['Checking', 'text-secondary'],
+  connected: ['Connected', 'text-success'],
+  unavailable: ['Unavailable', 'text-warning'],
+  error: ['Check failed', 'text-danger'],
 } satisfies Record<ServiceStatus, [string, string]>
 
-export function StatusBadge({ state, readyLabel }: { state: ServiceStatus; readyLabel?: string }) {
+export function StatusBadge({ state, readyLabel, compact, name, announce = false }: {
+  state: ServiceStatus; readyLabel?: string; compact?: boolean; name?: string; announce?: boolean
+}) {
   const [label, color] = appearances[state]
   return (
-    <span role="status" className={cn(
-      'inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1 font-mono text-xs', color,
-    )}>
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+    <Badge role={announce ? 'status' : undefined} className={cn('whitespace-nowrap', compact && 'border-transparent bg-transparent px-0', color)}>
+      <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
+      {name && <span className="text-secondary">{name}</span>}
       {state === 'connected' && readyLabel ? readyLabel : label}
-    </span>
+    </Badge>
   )
 }

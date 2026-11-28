@@ -47,3 +47,7 @@ recovered/
 reports/
 derived/
 postgres-data/
+
+# Playwright output
+/frontend/test-results/
+/frontend/playwright-report/

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { getHealth, getReadiness, UnavailableError } from './api.ts'
+import { getHealth, getReadiness, getSystemInfo, HttpError, InvalidResponseError, UnavailableError } from './api.ts'
 
 describe('system API client', () => {
   it('reads liveness and version from the health endpoint', async (t) => {
@@ -34,5 +34,26 @@ describe('system API client', () => {
   it('propagates network failures', async (t) => {
     t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Failed to fetch') })
     await assert.rejects(getHealth(), TypeError)
+  })
+})
+
+describe('system information', () => {
+  it('reads and validates the application identity', async (t) => {
+    const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({
+      name: 'ForensiX', version: '0.1.0',
+    }))
+    assert.deepEqual(await getSystemInfo(), { name: 'ForensiX', version: '0.1.0' })
+    assert.equal(fetch.mock.calls[0].arguments[0], '/api/v1/system/info')
+  })
+
+  it('rejects malformed public information', async (t) => {
+    t.mock.method(globalThis, 'fetch', async () => Response.json({ name: 'ForensiX' }))
+    await assert.rejects(getSystemInfo(), InvalidResponseError)
+  })
+
+  it('keeps HTTP failures distinct from unavailable services', async (t) => {
+    t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 500 }))
+    await assert.rejects(getSystemInfo(), (error) =>
+      error instanceof HttpError && !(error instanceof UnavailableError) && error.status === 500)
   })
 })

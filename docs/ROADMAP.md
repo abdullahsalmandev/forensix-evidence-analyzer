@@ -12,9 +12,9 @@
 6. **Custody & Evidence Integrity implemented.** RAW, E01 container, individual-file and
    logical intake, streaming preservation and integrity checks, hash-chained custody,
    and signed checkpoints. Optional EWF media hashing has a separate compatibility boundary.
-7. **Core Forensic Engine.** Queue, retries, cancellation, RAW/E01 readers,
-   and partition and filesystem enumeration. Enable NTFS, FAT32, exFAT, and ext4 capabilities
-   individually after validation.
+7. **Core Forensic Engine implemented.** Persistent jobs, retries, cancellation, RAW/E01 readers,
+   partition and filesystem indexing, and bounded previews. See the
+   [validated fixture matrix](FORENSIC_ENGINE.md#verified-compatibility).
 8. **Recovery & Threat Detection.** Deleted file recovery, carving, signatures, known hashes,
    and YARA.
 9. **Digital Investigation.** Browser history, Windows registry, EXIF, and keyword

@@ -17,4 +17,5 @@ __all__ = [
     "RefreshHistory",
 ]
 
+from app.models import analysis as analysis
 from app.models import evidence as evidence

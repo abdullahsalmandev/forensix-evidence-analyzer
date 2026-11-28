@@ -34,7 +34,7 @@ test('root opens the dashboard and renders the application shell', async ({ page
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible()
   const overview = page.getByRole('region', { name: 'Workspace overview' })
-  await expect(overview.getByText('Unavailable', { exact: true })).toHaveCount(2)
+  await expect(overview.getByText('Unavailable', { exact: true })).toHaveCount(1)
   await expect(page.getByRole('region', { name: 'Investigation workspace' }).getByText('No visible cases')).toBeVisible()
   await expect(page.getByRole('contentinfo', { name: 'Workbench status' })).toContainText('Local deployment')
   await expect(page.getByRole('contentinfo').locator('time')).toContainText('UTC')
@@ -92,7 +92,7 @@ test('case navigation stays unavailable and all case deep links resolve safely',
     version: 1, can_manage_members: false, can_add_note: true, transitions: [],
   } }))
   for (const [route, label] of [
-    ['files', 'File Explorer'], ['deleted-files', 'Deleted Files'],
+    ['deleted-files', 'Deleted Files'],
     ['carving', 'File Carving'], ['signatures', 'Signature Analysis'], ['hashes', 'Hash Analysis'],
     ['yara', 'YARA Scanner'], ['artifacts', 'Artifacts'], ['timeline', 'Timeline'],
     ['search', 'Search'], ['findings', 'Findings'], ['reports', 'Reports'],

@@ -72,6 +72,7 @@ class Settings(DatabaseSettings):
 
 
 class WorkerSettings(DatabaseSettings):
+    forensix_preserved_root: Path = Path("/storage/preserved")
     database_role = WORKER_ROLE
     database_password: SecretStr = Field(validation_alias="FORENSIX_WORKER_PASSWORD")
 

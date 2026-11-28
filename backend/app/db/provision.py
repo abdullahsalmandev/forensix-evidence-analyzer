@@ -115,10 +115,10 @@ def provision(settings: ProvisionSettings) -> None:
 
         connection.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(database))
         connection.execute(sql.SQL("REVOKE ALL ON SCHEMA public FROM PUBLIC"))
+        connection.execute(sql.SQL("REVOKE ALL ON SCHEMA {} FROM PUBLIC").format(schema))
         connection.execute(
-            sql.SQL("REVOKE ALL ON SCHEMA {} FROM PUBLIC, {}").format(schema, worker)
+            sql.SQL("REVOKE CREATE ON SCHEMA {} FROM {}, {}").format(schema, api, worker)
         )
-        connection.execute(sql.SQL("REVOKE CREATE ON SCHEMA {} FROM {}").format(schema, api))
         connection.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(schema, api))
         for role in (migrator, api, worker):
             connection.execute(

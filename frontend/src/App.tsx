@@ -15,6 +15,7 @@ import { EvidencePage } from "./pages/EvidencePage"
 import { CasePage } from './pages/CasePage'
 import { CasesPage } from './pages/CasesPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { FileExplorerPage } from './pages/FileExplorerPage'
 import { LoginPage } from './pages/LoginPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { SystemHealthPage } from './pages/SystemHealthPage'
@@ -37,8 +38,11 @@ export default function App() {
                   <Route path={globalRoutes.cases.path} element={<CasesPage />} />
                   <Route path={casePath} element={<CaseWorkspaceLayout />}>
                     <Route index element={<CasePage />} />
-                    {modules.map((module) => (
-                      <Route key={module.path} path={module.path} element={module.path === "evidence" ? <EvidencePage /> : module.path === "custody" ? <CustodyPage /> : <ModulePage module={module} />} />
+                    <Route path="evidence" element={<EvidencePage />} />
+                    <Route path="custody" element={<CustodyPage />} />
+                    <Route path="files" element={<FileExplorerPage />} />
+                    {modules.filter(({ path }) => !['evidence', 'custody', 'files'].includes(path)).map((module) => (
+                      <Route key={module.path} path={module.path} element={<ModulePage module={module} />} />
                     ))}
                   </Route>
                   <Route element={<RequireAdministrator />}>

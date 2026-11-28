@@ -72,3 +72,11 @@ key on a separate volume, with portable checkpoints for independent retention. T
 worker keeps read-only access to preserved bytes and receives no key or additional
 database grants. The optional libewf decoder runs in a short-lived resource-limited
 helper without database credentials in its environment.
+
+## 011 · PostgreSQL analysis leases and versioned results
+
+Use the existing worker and PostgreSQL for queue state, claim ownership, bounded
+batch writes, and terminal publication. Keep each analysis run and source reference
+for provenance. A restricted database function integrates attributed worker events
+with the existing custody lock. The worker captures bounded preview prefixes
+during indexing so API reads avoid a native parser and original-storage access.

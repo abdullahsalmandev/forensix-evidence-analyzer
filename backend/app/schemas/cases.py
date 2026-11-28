@@ -152,3 +152,4 @@ class DashboardSummary(BaseModel):
     recent: list[CaseSummary]
     evidence_count: int
     evidence_size: int
+    analysis_counts: dict[str, int]

@@ -13,7 +13,7 @@ through logs, Git, reports, or outbound traffic.
 - Compose publishes the frontend and API on IPv4 loopback. PostgreSQL has no published port.
   The worker and database attach only to the internal data network.
 - Separate bootstrap, migrator, API, and worker PostgreSQL identities have independent
-  credentials. The worker has no application schema access. The API can append security
+  credentials. The worker has scoped analysis privileges. The API can append security
   audit events with constrained metadata. It lacks privileges to read, alter, or delete
   those events. The database privilege boundary supports future server-side authorization.
   [Privilege matrix and limitations](DATABASE.md#postgresql-identities)
@@ -67,3 +67,12 @@ integrity failure blocks future analysis even after a later matching observation
 The optional libewf helper shares the API user's filesystem permissions. Its process
 boundary limits decoded bytes, memory, CPU time, and wall time. Keep evidence-host and
 signing-key storage access restricted to trusted operators.
+
+## Forensic worker
+
+The worker role sees only queue data, preserved component metadata, bounded index
+results, and the outcomes of scoped custody functions. Its preserved volume is
+read-only and its service has no signing volume. Secured eligibility checks
+re-evaluate case state and investigator access during processing and before
+publication. Preview responses require case-scoped IDs and contain bounded
+derived bytes. [Integrity and custody](FORENSIC_ENGINE.md#integrity-and-custody)

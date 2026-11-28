@@ -11,7 +11,6 @@ import { useAuth } from '../features/auth/context'
 import { globalRoutes } from '../navigation/routes'
 
 const summaryMetrics = [
-  { label: 'Pending analysis jobs', icon: Activity, explanation: 'Job queue pending' },
   { label: 'Findings', icon: ListChecks, explanation: 'Findings management pending' },
 ]
 
@@ -31,6 +30,12 @@ export function DashboardPage() {
             <div className="flex items-center gap-2 text-sm font-medium"><Database size={16} />Preserved evidence</div>
             {dashboard.isSuccess ? <p className="mt-4 text-sm">
               <strong>{dashboard.data.evidence_count}</strong> items · {formatBytes(dashboard.data.evidence_size)}
+            </p> : <p className="mt-4 text-sm text-secondary">{dashboard.isPending ? 'Loading…' : 'Unavailable'}</p>}
+          </li>}
+          {user?.role !== 'ADMINISTRATOR' && <li className="rounded-lg border border-line bg-panel p-4">
+            <div className="flex items-center gap-2 text-sm font-medium"><Activity size={16} />Analysis jobs</div>
+            {dashboard.data?.analysis_counts ? <p className="mt-4 text-sm">
+              {dashboard.data.analysis_counts.QUEUED} queued · {dashboard.data.analysis_counts.RUNNING} running · {dashboard.data.analysis_counts.COMPLETED} completed · {dashboard.data.analysis_counts.PARTIAL} partial · {dashboard.data.analysis_counts.FAILED} failed
             </p> : <p className="mt-4 text-sm text-secondary">{dashboard.isPending ? 'Loading…' : 'Unavailable'}</p>}
           </li>}
           {summaryMetrics.map((metric) => <SummaryCard key={metric.label} {...metric} />)}

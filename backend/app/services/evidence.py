@@ -1,4 +1,5 @@
 import os
+from collections.abc import Callable
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -135,10 +136,13 @@ def expected_parts(db: Session, record: Evidence) -> list[Part]:
 
 
 def compare(
-    record: Evidence, expected: list[Part], folder: Path
+    record: Evidence,
+    expected: list[Part],
+    folder: Path,
+    check: Callable[[], None] | None = None,
 ) -> tuple[str, str | None, Digests | None]:
     try:
-        actual = read_parts(folder, expected, record.kind)
+        actual = read_parts(folder, expected, record.kind, check=check)
     except OSError:
         return "UNAVAILABLE", "STORAGE_ERROR", None
     except InvalidIntake:

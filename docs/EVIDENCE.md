@@ -31,8 +31,8 @@ set `FORENSIX_ENABLE_EWF=1` in the deployment's environment and rebuild the appl
 image with `docker compose up --build -d --wait`. Decode errors or missing
 bindings leave the preserved container and its hashes usable. Verification compares the
 preserved container or file streams against acquisition baselines. It does not re-decode
-the media stream. RAW registration establishes byte preservation. Filesystem exploration,
-partition parsing, deleted file recovery, and threat analysis are unavailable.
+the media stream. RAW registration establishes byte preservation. Direct image mounting,
+deleted file recovery, and threat analysis are unavailable. See [the forensic engine](FORENSIC_ENGINE.md) for indexed filesystem access.
 
 ## Resource limits and failure recovery
 
@@ -109,3 +109,10 @@ The synthetic segmented example uses `encase6-split.E01` through `encase6-split.
 `770be732aafc4962c6940a2076c35471419621d9d6ca57cda60cbd6e82a8b36f`.
 Set `FORENSIX_E01_SPLIT_FIXTURES` to the directory containing only the required fixture
 segments. [Published fixture manifest](https://github.com/abrignoni/ewfprobe/blob/main/tests/fixtures/manifest.json)
+
+## Filesystem analysis
+
+Preserved evidence can be indexed through the File Explorer. The worker verifies
+the acquisition baseline before native parsing or logical indexing, and verifies
+preserved bytes again before publication. The original acquisition hashes remain
+the baseline. [Reader and integrity semantics](FORENSIC_ENGINE.md)

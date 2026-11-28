@@ -249,3 +249,31 @@ The exported browser checkpoint also verified offline with the public key retrie
 independently from the API container. The largest end-to-end upload tested was 64 MiB.
 The backend run emitted one Pydantic `UnsupportedFieldAttributeWarning` about the
 `page` alias during the case concurrency test.
+
+## Milestone 07 fixtures
+
+Set `FORENSIX_ENGINE_FIXTURES` to a directory of synthetic files for the PostgreSQL
+engine tests. Generate `ext4.raw` at 16 MiB with `mkfs.ext4` and `debugfs`, adding
+`reference.txt` with bytes `ForensiX reference contents\n` and creating then unlinking
+`removed.txt`. For `partitioned.raw`, copy that image into an MBR Linux partition
+at 512-byte sector 2048 with length 32768 sectors. Generate `ntfs.raw` at 8 MiB with
+`mkfs.ntfs` and `ntfscp`, and `fat32.raw` at 40 MiB with `mkfs.fat -F 32` and
+`mcopy`, adding the same reference file to each. Format `exfat.raw` at 16 MiB
+using `mkfs.exfat`. Keep these images outside Git. The optional E01 fixture
+environment variables are documented in [Evidence](EVIDENCE.md#reference-validation).
+Run backend integration tests with the pinned libraries in `requirements-analysis.txt`
+and `requirements-ewf.txt` installed.
+
+For a segmented filesystem test, copy the synthetic ext4 image, add 1,600,000 bytes
+from a deterministic pseudorandom generator as `padding.bin` through `debugfs`,
+then use `ewfacquirestream -q -c fast -f encase6 -S 1048576 -t reference` to write
+the set. Compare the ingested decoded SHA-256 with a fresh hash of the source RAW,
+then check the indexed `reference.txt` through the preview API.
+
+Milestone 07 regression passed 113 pytest tests, 10 frontend unit tests, and 25
+Chromium tests against a separate four-service Compose deployment. Ruff, ESLint,
+TypeScript, the production build, and Alembic drift checks passed. Migration
+validation included upgrading from revision 0004, downgrading before any job
+history existed, and refusal after job creation. The worker's actual preserved
+mount was read-only. Effective worker grants denied identity reads and direct
+custody insertion. See the engine compatibility matrix for format coverage and gaps.

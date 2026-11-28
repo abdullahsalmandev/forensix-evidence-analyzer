@@ -7,6 +7,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import joinedload, load_only
 
 from app.models import Case, CaseActivity, CaseMember, CaseNote, NoteRevision, User
+from app.models.analysis import AnalysisJob
 from app.models.case_history import CaseEvent
 from app.models.cases import case_number_sequence
 from app.models.common import CaseStatus, Classification, Priority, UserRole
@@ -141,6 +142,9 @@ def dashboard(db: Database, actor: Reader) -> DashboardSummary:
         counts[state] = count
     recent = db.scalars(query.order_by(Case.updated_at.desc(), Case.id).limit(5))
     evidence_count = evidence_size = 0
+    analysis_counts = dict.fromkeys(
+        ("QUEUED", "RUNNING", "COMPLETED", "PARTIAL", "FAILED", "CANCELLED"), 0
+    )
     if actor.role in ASSIGNABLE:
         evidence_count, evidence_size = db.execute(
             select(func.count(), func.coalesce(func.sum(Evidence.size), 0)).where(
@@ -148,12 +152,21 @@ def dashboard(db: Database, actor: Reader) -> DashboardSummary:
                 Evidence.preservation == "PRESERVED",
             )
         ).one()
+        for state, count in db.execute(
+            select(AnalysisJob.state, func.count())
+            .where(
+                AnalysisJob.case_id.in_(query.with_only_columns(Case.id)),
+            )
+            .group_by(AnalysisJob.state)
+        ):
+            analysis_counts[state] = count
     return DashboardSummary(
         total=sum(counts.values()),
         counts=counts,
         recent=[summary(db, case) for case in recent],
         evidence_count=evidence_count,
         evidence_size=evidence_size,
+        analysis_counts=analysis_counts,
     )
 
 

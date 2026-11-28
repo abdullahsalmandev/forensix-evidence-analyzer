@@ -4,7 +4,7 @@ import os
 import re
 import stat
 import unicodedata
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from fcntl import LOCK_EX, LOCK_NB, flock
@@ -64,12 +64,18 @@ class Hasher:
         return Digests(self.size, self.md5.hexdigest(), self.sha256.hexdigest())
 
 
-def hash_file(stream: BinaryIO, limit: int = MAX_BYTES) -> Digests:
+def hash_file(
+    stream: BinaryIO,
+    limit: int = MAX_BYTES,
+    check: Callable[[], None] | None = None,
+) -> Digests:
     hashes = Hasher()
     while block := stream.read(min(CHUNK, limit - hashes.size + 1)):
         if hashes.size + len(block) > limit:
             raise InvalidIntake("Unexpected stream size")
         hashes.update(block)
+        if check is not None:
+            check()
     return hashes.finish()
 
 
@@ -278,6 +284,7 @@ def read_parts(
     kind: str,
     *,
     inspect_format: bool = False,
+    check: Callable[[], None] | None = None,
 ) -> list[Part]:
     expected_names = {f"{position:04d}" for position in range(len(parts))}
     if (
@@ -288,7 +295,7 @@ def read_parts(
     result = []
     for position, part in enumerate(parts):
         with open_part(folder, position) as stream:
-            hashes = hash_file(stream, part.size)
+            hashes = hash_file(stream, part.size, check)
             if inspect_format and kind == "E01":
                 stream.seek(0)
                 inspect_ewf_segment(stream, hashes.size, position, position == len(parts) - 1)

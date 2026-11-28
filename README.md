@@ -61,6 +61,8 @@ within their authorized scope. The case workspace includes assignments, lifecycl
 notes with revision history, and attributed activity. Sidebar, density, and timezone
 preferences persist locally. The Evidence and Chain of Custody workspaces support preserved
 uploads, baseline re-verification, case custody checks, and signed checkpoint export.
-Persistent analysis jobs, filesystem exploration, forensic analysis, and reports are planned.
-[Evidence](docs/EVIDENCE.md) · [Custody](docs/CUSTODY.md) · [Architecture](docs/ARCHITECTURE.md) ·
+The worker runs persistent filesystem analysis jobs. File Explorer provides partition and
+filesystem browsing, metadata and bounded previews. Recovery, threat analysis, artifact
+extraction, and reporting are planned.
+[Evidence](docs/EVIDENCE.md) · [Custody](docs/CUSTODY.md) · [Forensic engine](docs/FORENSIC_ENGINE.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [Security](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md)

@@ -163,7 +163,7 @@ test('live Administrator, Investigator and Reviewer complete the case lifecycle'
     await sidebar.getByRole('link', { name: 'File Explorer', exact: true }).click()
     await inv.page.reload()
     await expect(inv.page.getByRole('heading', { name: 'File Explorer' })).toBeVisible()
-    await expect(inv.page.getByRole('link', { name: /Case overview/ })).toBeVisible()
+    await expect(inv.page.getByText('No evidence is available in this case.')).toBeVisible()
 
     await inv.page.goto(caseRoute)
     await inv.page.getByRole('tab', { name: 'Notes' }).click()
@@ -268,6 +268,41 @@ test('live evidence import, integrity verification and signed custody export', a
     await workflow.getByRole('button', { name: 'Verify saved checkpoint' }).click()
     await expect(workflow.getByRole('status').filter({ hasText: 'Against saved checkpoint · Checkpoint verified' })).toBeVisible()
     if (screens) await workflow.screenshot({ path: path.join(screens, 'custody.png') })
+  } finally {
+    await investigator.context.close()
+  }
+})
+
+test('live worker indexes evidence and File Explorer previews the original text safely', async ({ page, browser }) => {
+  test.skip(!process.env.FORENSIX_TEST_ADMIN_PASSWORD, 'Requires an isolated live deployment')
+  test.setTimeout(90000)
+  await page.goto('/dashboard')
+  await signIn(page, process.env.FORENSIX_TEST_ADMIN_USERNAME ?? '', process.env.FORENSIX_TEST_ADMIN_PASSWORD ?? '')
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  const investigator = await provisionInvestigator(page, browser, 'INVESTIGATOR')
+  const workflow = investigator.page
+  try {
+    const route = await createCase(workflow, `Synthetic file index ${randomUUID()}`, 'File Explorer workflow')
+    await workflow.goto(`${route}/evidence`)
+    await workflow.getByRole('button', { name: 'Import evidence' }).click()
+    const dialog = workflow.getByRole('dialog', { name: 'Import evidence' })
+    await dialog.getByLabel('Evidence type').selectOption('FILE')
+    await dialog.getByLabel('Evidence files').setInputFiles({
+      name: 'hello.txt', mimeType: 'text/plain', buffer: Buffer.from('<b>ForensiX fixture</b>'),
+    })
+    await dialog.getByRole('button', { name: 'Preserve evidence' }).click()
+    await expect(dialog).toBeHidden()
+    await workflow.goto(`${route}/files`)
+    await workflow.getByRole('button', { name: 'Start filesystem analysis' }).click()
+    await expect(workflow.getByRole('heading', { name: 'Indexed evidence · Completed' })).toBeVisible({ timeout: 25000 })
+    await workflow.getByRole('button', { name: 'hello.txt', exact: true }).click()
+    await workflow.getByRole('button', { name: 'Hex preview', exact: true }).click()
+    await expect(workflow.locator('pre')).toContainText('3c 62 3e')
+    await workflow.getByRole('button', { name: 'Text preview', exact: true }).click()
+    await expect(workflow.locator('pre')).toHaveText('<b>ForensiX fixture</b>')
+    await expect(workflow.locator('pre b')).toHaveCount(0)
+    const screens = process.env.FORENSIX_CASE_SCREENSHOTS
+    if (screens) await workflow.screenshot({ path: path.join(screens, 'file-explorer.png') })
   } finally {
     await investigator.context.close()
   }

@@ -12,7 +12,7 @@ revision in `forensix.alembic_version`.
 | Bootstrap administrator (`POSTGRES_USER`) | Yes | Administrative control | Provisioning and authorized database administration. Receives the bootstrap password in `db` and the explicit `provision` command. |
 | `forensix_migrator` | Yes | Owner | Owns objects it creates and applies migrations and grants. Receives only the migration password. |
 | `forensix_api` | Yes | Usage | Reads and inserts users, sessions, cases, memberships, notes, note revisions, and case activity. Updates selected columns on users, sessions, cases, notes, and membership revocation. Rotates refresh digests and maintains login counters. Appends security audit events using prescribed columns. Can call `nextval` on the case sequence. |
-| `forensix_worker` | Yes | No access | Connectivity checks only. Future job-table privileges require explicit migrations. |
+| `forensix_worker` | Yes | Usage | Scoped access to analysis jobs, evidence metadata, indexed results, and worker-only functions. |
 | `PUBLIC` | No grant on this database | No grant on `public` or `forensix` | No application table grants. |
 
 The three named identities are independent logins without superuser, role creation,
@@ -206,8 +206,7 @@ Authentication and administrator account management are implemented. Initial acc
 requires an interactive operator command. Case authorization is implemented in the API.
 [Case grants and revision 0003](CASE_MANAGEMENT.md#upgrade-and-verification)
 [Authentication and revision 0002](AUTHENTICATION.md)
-The worker owns no job table privileges, and readiness checks report connectivity
-without asserting that migrations have been applied. Security audit permissions and
+Readiness checks report connectivity. The worker requires the analysis schema at startup. Security audit permissions and
 field constraints support future event writers. They do not provide cryptographic custody.
 
 ## Milestone 06 upgrade
@@ -238,3 +237,29 @@ Run signing-key initialization once for a new key volume. The downgrade to
 or post-import custody events. For an active deployment, use a coordinated backup restore
 if rollback is necessary. See [custody migration behavior](CUSTODY.md) and
 [evidence reconciliation](EVIDENCE.md#resource-limits-and-failure-recovery).
+
+## Milestone 07 upgrade
+
+Revision `0005_forensic_engine` adds `analysis_jobs`, `indexed_volumes`, and
+`indexed_files`. It grants the worker schema usage, narrow evidence reads, queue
+updates and result access. Worker-only security-definer functions provide a
+job eligibility boolean and scoped custody append with integrity recording.
+The worker receives no access to credential or custody tables. Provisioning
+preserves the runtime schema usage established by this migration.
+
+Back up PostgreSQL and the preserved storage before upgrading. Keep the existing
+Compose project and volumes. Set `FORENSIX_ENABLE_EWF=1` in the deployment environment
+before building if decoded E01 analysis is needed.
+
+```bash
+docker compose stop frontend backend worker
+docker compose up -d --wait db
+docker compose run --build --rm migrate
+docker compose run --rm migrate alembic current
+docker compose run --rm migrate alembic check
+docker compose up --build -d --wait
+```
+
+Downgrade to `0004_custody_evidence` is supported before an analysis job exists.
+Once jobs exist, use the coordinated backup and restore procedure for rollback.
+[Core forensic engine](FORENSIC_ENGINE.md)

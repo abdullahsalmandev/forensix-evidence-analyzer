@@ -89,7 +89,7 @@ def insert_case(connection, creator, **values):
         text(
             """INSERT INTO forensix.cases
                (case_number,title,created_by,status,priority,classification)
-               VALUES ('FX-2026-' || lpad(CAST(:number AS text),
+               VALUES ('FX-2000-' || lpad(CAST(:number AS text),
                     greatest(4,length(CAST(:number AS text))), '0'),
                     :title,:user_id,:status,:priority,:classification) RETURNING id"""
         ),
@@ -130,7 +130,7 @@ def test_migrator_owns_schema_and_alembic_revision(engines):
     with engines[2].connect() as connection:
         assert (
             connection.scalar(text("SELECT version_num FROM forensix.alembic_version"))
-            == "0002_authentication"
+            == "0003_case_management"
         )
         owner = connection.scalar(
             text("SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'forensix'")

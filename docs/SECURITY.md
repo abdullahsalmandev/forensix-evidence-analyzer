@@ -32,6 +32,13 @@ through logs, Git, reports, or outbound traffic.
 - The frontend persists only sidebar, density, and timezone preferences. URLs are routing
   input and do not establish case access. System status reads the existing public endpoints.
 
+## Case access boundary
+
+Case queries filter by active membership before counting or paginating. Administrators
+receive operational metadata. Investigation descriptions, notes and revision history
+require an active Investigator or Reviewer assignment. Unauthorized nested IDs are
+rejected at the case boundary. [Permission matrix](CASE_MANAGEMENT.md#permissions-and-disclosure)
+
 ## Evidence invariants for future work
 
 - Preserve originals byte for byte. Analyzers use read-only readers. Never execute evidence.

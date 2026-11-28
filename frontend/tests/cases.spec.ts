@@ -1,0 +1,227 @@
+import { randomUUID } from 'node:crypto'
+import path from 'node:path'
+import process from 'node:process'
+import { expect, test, type Browser, type Page } from '@playwright/test'
+
+test.use({ actionTimeout: 8000 })
+
+const origin = process.env.FORENSIX_TEST_URL ?? 'http://127.0.0.1:3100'
+const profile = { id: 'investigator', username: 'fixture', display_name: 'Synthetic investigator',
+  role: 'INVESTIGATOR', email: 'investigator@example.test', is_active: true, must_change_password: false }
+
+async function signIn(page: Page, username: string, password: string) {
+  await page.getByLabel('Username').fill(username)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+}
+
+async function protectedPost(page: Page, route: string, data: object) {
+  const response = await page.request.get('/api/v1/auth/csrf')
+  const { token } = await response.json()
+  return page.request.post(`/api/v1${route}`, {
+    data, headers: { Origin: origin, 'X-CSRF-Token': token },
+  })
+}
+
+async function provisionInvestigator(admin: Page, browser: Browser, role: 'INVESTIGATOR' | 'REVIEWER') {
+  const name = `case_${randomUUID().replaceAll('-', '')}`
+  const temporary = `Synthetic bootstrap ${randomUUID()}`
+  const password = `Synthetic case workflow ${randomUUID()}`
+  const display = role === 'INVESTIGATOR' ? 'Synthetic lead investigator' : 'Synthetic case reviewer'
+  const response = await protectedPost(admin, '/users', {
+    username: name, display_name: display, email: `${name}@example.test`, role, password: temporary,
+  })
+  expect(response.status()).toBe(201)
+  const { id } = await response.json()
+  const context = await browser.newContext({ baseURL: origin })
+  const page = await context.newPage()
+  await page.goto('/dashboard')
+  await signIn(page, name, temporary)
+  await expect(page.getByRole('heading', { name: 'Change password' })).toBeVisible()
+  await page.getByLabel('Current password').fill(temporary)
+  await page.getByLabel('New password', { exact: true }).fill(password)
+  await page.getByLabel('Confirm new password').fill(password)
+  await page.getByRole('button', { name: 'Change password' }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await signIn(page, name, password)
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  return { context, page, id, display }
+}
+
+async function createCase(page: Page, title: string, description: string) {
+  await page.goto('/cases')
+  await page.getByRole('button', { name: 'New Case' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New case' })
+  await dialog.getByLabel('Case title').fill(title)
+  await dialog.getByLabel('Description', { exact: true }).fill(description)
+  await dialog.getByRole('button', { name: 'Create case' }).click()
+  await expect(page.getByRole('heading', { name: title })).toBeVisible()
+  return new URL(page.url()).pathname
+}
+
+async function move(page: Page, action: string, reason?: string) {
+  await page.getByRole('tab', { name: 'Overview' }).click()
+  await page.getByRole('button', { name: action, exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: action })
+  if (reason) await dialog.getByLabel('Reason (required)', { exact: true }).fill(reason)
+  await dialog.getByRole('button', { name: 'Confirm transition' }).click()
+  await expect(dialog).toBeHidden()
+}
+
+test('case route verifies scope before rendering and drops context on a later denial', async ({ page }) => {
+  const id = '3068af8b-86dd-4127-9366-0d46bc60bb89'
+  let release!: () => void
+  let denied = false
+  const waiting = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: profile }))
+  await page.route(`**/api/v1/cases/${id}`, async (route) => {
+    await waiting
+    if (denied) return route.fulfill({ status: 404 })
+    const stamp = '2026-11-28T12:00:00Z'
+    return route.fulfill({ json: { id, case_number: 'FX-2026-0001', title: 'Restricted test case',
+      status: 'OPEN', priority: 'MEDIUM', classification: 'RESTRICTED', created_at: stamp,
+      updated_at: stamp, lead_investigator: null, content_access: true, description: 'Sensitive test description',
+      transitions: [], version: 1, can_edit: false, can_manage_members: false, can_add_note: false } })
+  })
+  await page.route(`**/api/v1/cases/${id}/*?*`, (route) => route.fulfill({
+    json: { items: [], total: 0, page: 1, page_size: 20 },
+  }))
+  await page.goto(`/cases/${id}`)
+  await expect(page.getByRole('status').filter({ hasText: 'Validating case access' })).toBeVisible()
+  await expect(page.getByText('Sensitive test description')).toHaveCount(0)
+  release()
+  await expect(page.getByText('Sensitive test description')).toBeVisible()
+  denied = true
+  await expect(page.getByRole('heading', { name: 'Case unavailable' })).toBeVisible({ timeout: 8000 })
+  await expect(page.getByText('Sensitive test description')).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', {
+    name: /requires an active investigation assignment/,
+  }).first()).toBeDisabled()
+})
+
+test('a case validation outage offers retry without exposing case data', async ({ page }) => {
+  const id = 'ee9f1158-8269-46e2-8177-e841f26f4099'
+  let recovering = false
+  await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: profile }))
+  await page.route(`**/api/v1/cases/${id}`, (route) => route.fulfill({ status: recovering ? 404 : 503 }))
+  await page.goto(`/cases/${id}`)
+  await expect(page.getByRole('alert')).toContainText('Unable to validate case access.')
+  await expect(page.getByRole('tab', { name: 'Notes' })).toHaveCount(0)
+  recovering = true
+  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Case unavailable' })).toBeVisible()
+})
+
+test('live Administrator, Investigator and Reviewer complete the case lifecycle', async ({ page, browser }) => {
+  test.skip(!process.env.FORENSIX_TEST_ADMIN_PASSWORD, 'Requires an isolated live deployment')
+  test.setTimeout(90000)
+  await page.goto('/cases')
+  await signIn(page, process.env.FORENSIX_TEST_ADMIN_USERNAME ?? '', process.env.FORENSIX_TEST_ADMIN_PASSWORD ?? '')
+  await expect(page.getByRole('heading', { name: 'Cases', exact: true })).toBeVisible()
+  const inv = await provisionInvestigator(page, browser, 'INVESTIGATOR')
+  const review = await provisionInvestigator(page, browser, 'REVIEWER')
+  const title = `Synthetic browser case ${randomUUID().slice(0, 8)}`
+  const screens = process.env.FORENSIX_CASE_SCREENSHOTS
+  try {
+    const caseRoute = await createCase(page, title, 'Private synthetic description')
+    await expect(page.getByText('Private synthetic description')).toHaveCount(0)
+    await expect(page.getByRole('tab', { name: 'Notes' })).toHaveCount(0)
+
+    await inv.page.goto(caseRoute)
+    await expect(inv.page.getByRole('heading', { name: 'Case unavailable' })).toBeVisible()
+    await expect(inv.page.getByText(title)).toHaveCount(0)
+    await inv.page.goto('/dashboard')
+    await expect(inv.page.getByRole('region', { name: 'Investigation workspace' })).toContainText('No visible cases')
+
+    await page.getByRole('tab', { name: 'Members' }).click()
+    for (const person of [inv, review]) {
+      await page.getByRole('button', { name: 'Assign member' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Assign member' })
+      await dialog.getByLabel('Search eligible users').fill(person.display)
+      await dialog.getByLabel('Eligible member', { exact: true }).selectOption(person.id, { timeout: 7000 })
+      await dialog.getByRole('button', { name: 'Assign member' }).click()
+      await expect(dialog).toBeHidden()
+      await expect(page.getByRole('row').filter({ hasText: person.display })).toBeVisible()
+    }
+    await page.getByRole('button', { name: 'Replace lead' }).click()
+    const lead = page.getByRole('dialog', { name: 'Replace lead' })
+    await lead.getByLabel('Lead investigator', { exact: true }).selectOption(inv.id, { timeout: 7000 })
+    await lead.getByRole('button', { name: 'Replace lead' }).click()
+    await expect(lead).toBeHidden()
+    await expect(page.getByRole('row').filter({ hasText: inv.display })).toContainText('Lead')
+    if (screens) await page.screenshot({ path: path.join(screens, 'members.png') })
+
+    const ownRoute = await createCase(inv.page, 'Synthetic investigator-owned case', 'Investigator draft')
+    expect(ownRoute).not.toBe(caseRoute)
+    await inv.page.goto('/dashboard')
+    const counts = inv.page.getByText('Visible cases', { exact: true }).locator('..')
+    await expect(counts).toContainText('2')
+    await inv.page.goto(caseRoute)
+    await expect(inv.page.getByText('Private synthetic description')).toBeVisible()
+    if (screens) await inv.page.screenshot({ path: path.join(screens, 'case-workspace.png') })
+    const sidebar = inv.page.getByRole('navigation', { name: 'Primary' })
+    await sidebar.getByRole('link', { name: 'File Explorer', exact: true }).click()
+    await inv.page.reload()
+    await expect(inv.page.getByRole('heading', { name: 'File Explorer' })).toBeVisible()
+    await expect(inv.page.getByRole('link', { name: /Case overview/ })).toBeVisible()
+
+    await inv.page.goto(caseRoute)
+    await inv.page.getByRole('tab', { name: 'Notes' }).click()
+    await inv.page.getByRole('button', { name: 'Add note' }).click()
+    let note = inv.page.getByRole('dialog', { name: 'Add note' })
+    await note.getByLabel('Note', { exact: true }).fill('<script>synthetic plain text</script>')
+    await note.getByRole('button', { name: 'Save note' }).click()
+    await expect(note).toBeHidden()
+    await expect(inv.page.getByText('<script>synthetic plain text</script>', { exact: true })).toBeVisible()
+    await inv.page.getByRole('button', { name: 'Edit note' }).click()
+    note = inv.page.getByRole('dialog', { name: 'Edit note' })
+    await note.getByLabel('Note', { exact: true }).fill('Revised synthetic note')
+    await note.getByRole('button', { name: 'Save note' }).click()
+    await expect(note).toBeHidden()
+    await inv.page.getByRole('button', { name: 'View revisions' }).click()
+    const history = inv.page.getByRole('dialog', { name: 'Note revisions' })
+    await expect(history.getByText('<script>synthetic plain text</script>')).toBeVisible()
+    await history.getByRole('button', { name: 'Close dialog' }).click()
+    if (screens) await inv.page.screenshot({ path: path.join(screens, 'notes.png') })
+
+    await move(inv.page, 'Start analysis')
+    await move(inv.page, 'Submit for review')
+    await review.page.goto(caseRoute)
+    await move(review.page, 'Return to analysis', 'Please verify the synthetic description.')
+    await inv.page.reload()
+    await move(inv.page, 'Submit for review')
+    await review.page.reload()
+    await move(review.page, 'Close case', 'Case workflow is complete for testing.')
+    await page.goto(caseRoute)
+    await move(page, 'Reopen case', 'Synthetic case requires another review.')
+    await inv.page.reload()
+    await move(inv.page, 'Submit for review')
+    await review.page.reload()
+    await move(review.page, 'Close case', 'Case workflow has been rechecked.')
+
+    // Use the investigator's open case to verify that a live membership revocation clears context.
+    await page.goto(ownRoute)
+    await page.getByRole('tab', { name: 'Members' }).click()
+    await page.getByRole('row').filter({ hasText: inv.display }).getByRole('button', { name: 'Revoke' }).click()
+    await page.getByRole('dialog', { name: 'Revoke membership' }).getByRole('button', { name: 'Revoke membership' }).click()
+    await expect(page.getByRole('row').filter({ hasText: inv.display })).toContainText('Revoked')
+    await inv.page.goto(ownRoute)
+    await expect(inv.page.getByRole('heading', { name: 'Case unavailable' })).toBeVisible()
+
+    await page.goto(caseRoute)
+    await move(page, 'Archive case', 'Archive the completed synthetic workflow.')
+    await page.getByRole('tab', { name: 'Activity' }).click()
+    await expect(page.getByText('Case archived', { exact: true })).toBeVisible()
+    await expect(page.getByText('Please verify the synthetic description.')).toHaveCount(0)
+    if (screens) await page.screenshot({ path: path.join(screens, 'activity.png') })
+    await review.page.goto(caseRoute)
+    await expect(review.page.getByRole('heading', { name: title })).toBeVisible()
+    await review.page.locator('summary').filter({ hasText: 'Reviewer' }).click()
+    await review.page.getByRole('button', { name: 'Sign out', exact: true }).click()
+    await expect(review.page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+    await expect(review.page.getByText(title)).toHaveCount(0)
+  } finally {
+    await inv.context.close()
+    await review.context.close()
+  }
+})

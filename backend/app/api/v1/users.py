@@ -12,6 +12,7 @@ from app.security.browser import require_csrf
 from app.security.dependencies import Administrator, Database, denied
 from app.security.passwords import hash_password, password_allowed
 from app.services.authentication import lock_user, now_utc, revoke_sessions
+from app.services.cases import invalidate_assignments
 from app.services.users import add_user, lock_administration
 
 router = APIRouter(prefix="/users", tags=["User administration"])
@@ -141,6 +142,7 @@ def edit_user(
     for key, value in changes.items():
         setattr(user, key, value)
     if changing_role:
+        invalidate_assignments(db, actor, user, UUID(request.state.request_id))
         revoke_sessions(db, user.id, "ROLE_CHANGED")
         event(
             request,
@@ -167,6 +169,7 @@ def change_active(
     actor = administrative_actor(request, db, principal)
     user = target_user(db, user_id, lock=True)
     if user.is_active != active:
+        invalidate_assignments(db, actor, user, UUID(request.state.request_id))
         if not active:
             guard_administrator(db, user, actor)
             revoke_sessions(db, user.id, "ACCOUNT_INACTIVE")

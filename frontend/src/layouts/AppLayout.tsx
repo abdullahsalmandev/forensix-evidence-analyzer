@@ -23,8 +23,8 @@ function useBreadcrumbs(pathname: string) {
     const routeCase = matchPath({ path: casePath, end: false }, pathname)?.params.caseId
     const verified = activeCase && activeCase.id === routeCase ? activeCase : null
     const parent = { label: 'Cases', href: globalRoutes.cases.path }
-    if (!module) return [parent, { label: verified?.title ?? 'Case workspace' }]
-    const scoped = verified ? [{ label: verified.title, href: caseHref(verified.id) }] : []
+    if (!module) return [parent, { label: verified ? `${verified.case_number} · ${verified.title}` : 'Case workspace' }]
+    const scoped = verified ? [{ label: `${verified.case_number} · ${verified.title}`, href: caseHref(verified.id) }] : []
     return [parent, ...scoped, { label: module.label }]
   }
 
@@ -78,7 +78,7 @@ export function AppLayout() {
           <div className="flex min-w-0 shrink-0 items-center gap-4">
             <span className="hidden max-w-40 items-center gap-1.5 truncate text-xs text-secondary sm:inline-flex">
               <Folder aria-hidden="true" size={14} className="shrink-0 text-muted" />
-              <span className="truncate">{activeCase?.title ?? 'No active case'}</span>
+              <span className="truncate">{activeCase ? `${activeCase.case_number} · ${activeCase.title}` : 'No active case'}</span>
             </span>
             <Link to={globalRoutes.system.path} aria-label="Open System Health" className="rounded">
               <StatusBadge state={health.backend.state} name="API" />

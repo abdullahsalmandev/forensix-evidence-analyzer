@@ -34,6 +34,9 @@ test('session loads without a protected-content flash, then redirects to accessi
 
 test('login errors and throttle feedback are distinct, and success restores the intended route', async ({ page }) => {
   let state = 401
+  await page.route('**/api/v1/cases?*', (route) => route.fulfill({
+    json: { items: [], total: 0, page: 1, page_size: 20 },
+  }))
   await page.route('**/api/v1/auth/me', (route) => route.fulfill({ status: 401 }))
   await page.route('**/api/v1/auth/csrf', (route) => route.fulfill({ json: { token: 'test' } }))
   await page.route('**/api/v1/auth/refresh', (route) => route.fulfill({ status: 401 }))
@@ -49,7 +52,7 @@ test('login errors and throttle feedback are distinct, and success restores the 
   state = 200
   await fillLogin(page, 'tester', 'synthetic test password')
   await expect(page).toHaveURL(/\/cases$/)
-  await expect(page.getByRole('heading', { name: 'Case management unavailable' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'No visible cases' })).toBeVisible()
 })
 
 test('session restoration refreshes once, and expiration returns to login', async ({ page }) => {

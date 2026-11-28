@@ -169,6 +169,12 @@ port 8000 was occupied on the development host. The checked-in Compose configura
 retains its normal ports. Stopping the isolated PostgreSQL service left API liveness healthy,
 preserved the previous readiness timestamp, and the page recovered through polling.
 
+## Case workflow verification
+
+Use an isolated PostgreSQL volume for case privilege and concurrency tests. The browser
+case spec requires synthetic accounts and the live test configuration from
+[Authentication](AUTHENTICATION.md#verification). [Case upgrade and test guide](CASE_MANAGEMENT.md#upgrade-and-verification)
+
 ## PostgreSQL privilege and constraint tests
 
 Unit tests run without a database. To opt into the real PostgreSQL suite, use a new
@@ -209,8 +215,9 @@ test_compose=(docker compose --env-file "$test_dir/test.env" -p "$test_project"
 "${test_compose[@]}" down
 ```
 
-For an explicit downgrade/re-upgrade smoke test on that disposable database only,
-run these before stopping the isolated test project:
+For a downgrade/re-upgrade smoke test, use a disposable database before running `pytest`
+or any other case writers. Milestone 05 security audit records can prevent downgrade to the
+older constraint. Run these commands after the initial migration and before the tests:
 
 ```bash
 "${test_compose[@]}" run --rm migrate alembic downgrade base

@@ -30,6 +30,8 @@ review workflow. Commit or push only when requested.
   and log event types without sensitive details.
 - Keep authentication tokens in HttpOnly cookies. Use the centralized session and role
   dependencies and enforce the signed CSRF contract on cookie-authenticated mutations.
+- Reuse the centralized case authorization guard for case-scoped services. Keep administrator
+  metadata separate from investigation content and scope every nested identifier to its case.
 - Enforce authorization in backend use cases. Keep identifiers and transaction boundaries
   explicit. Use UUIDs for domain IDs, declared foreign keys, and timezone-aware UTC timestamps.
   Scope sessions to a request or worker unit of work. Services control commits.

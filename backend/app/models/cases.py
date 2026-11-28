@@ -7,6 +7,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Index,
+    Integer,
     Sequence,
     String,
     Text,
@@ -33,6 +34,7 @@ case_number_sequence = Sequence("case_number_seq", schema=APP_SCHEMA, metadata=B
 class Case(UUIDKey, Timestamps, Base):
     __tablename__ = "cases"
     __table_args__ = (
+        CheckConstraint("version >= 1", name="positive_version"),
         allowed_values("status", CaseStatus),
         allowed_values("priority", Priority),
         allowed_values("classification", Classification),
@@ -53,6 +55,7 @@ class Case(UUIDKey, Timestamps, Base):
         Index("ix_cases_lead_investigator_id", "lead_investigator_id"),
     )
 
+    version: Mapped[int] = mapped_column(Integer, server_default=text("1"))
     case_number: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
     title: Mapped[str] = mapped_column(String(240), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -130,6 +133,7 @@ class CaseMember(UUIDKey, Base):
 class CaseNote(UUIDKey, Timestamps, Base):
     __tablename__ = "case_notes"
     __table_args__ = (
+        CheckConstraint("revision >= 1", name="positive_revision"),
         CheckConstraint("content ~ '[^[:space:]]'", name="content_nonblank"),
         CheckConstraint("updated_at >= created_at", name="updated_after_creation"),
         Index("ix_case_notes_case_created_at", "case_id", "created_at"),
@@ -142,6 +146,7 @@ class CaseNote(UUIDKey, Timestamps, Base):
     author_id: Mapped[UUID] = mapped_column(
         ForeignKey(f"{APP_SCHEMA}.users.id", ondelete="RESTRICT"), nullable=False
     )
+    revision: Mapped[int] = mapped_column(Integer, server_default=text("1"))
     content: Mapped[str] = mapped_column(Text, nullable=False)
 
     case: Mapped[Case] = relationship()

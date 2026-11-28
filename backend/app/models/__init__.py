@@ -1,11 +1,14 @@
 from app.models.audit import SecurityAuditEvent
 from app.models.authentication import LoginThrottle, RefreshHistory
+from app.models.case_history import CaseActivity, NoteRevision
 from app.models.cases import Case, CaseMember, CaseNote
 from app.models.identity import AuthSession, User
 
 __all__ = [
     "AuthSession",
     "Case",
+    "CaseActivity",
+    "NoteRevision",
     "CaseMember",
     "CaseNote",
     "SecurityAuditEvent",

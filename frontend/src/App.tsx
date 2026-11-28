@@ -4,11 +4,13 @@ import { ToastProvider } from './components/shared/ToastProvider'
 import { AuthProvider } from './features/auth/AuthProvider'
 import { RequireAdministrator, RequireSession } from './features/auth/guards'
 import { AppLayout } from './layouts/AppLayout'
+import { CaseContextLayout } from './features/cases/CaseContextLayout'
 import { CaseWorkspaceLayout } from './layouts/CaseWorkspaceLayout'
 import { casePath, globalRoutes, modules } from './navigation/routes'
 import { AccountPage, ChangePasswordPage } from './pages/AccountPage'
 import { AdministrationPage } from './pages/AdministrationPage'
-import { CasePage, ModulePage, NotFoundPage } from './pages/AvailabilityPages'
+import { ModulePage, NotFoundPage } from './pages/AvailabilityPages'
+import { CasePage } from './pages/CasePage'
 import { CasesPage } from './pages/CasesPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
@@ -26,23 +28,25 @@ export default function App() {
               <Route path="/change-password" element={<ChangePasswordPage />} />
             </Route>
             <Route element={<RequireSession />}>
-              <Route element={<AppLayout />}>
-                <Route index element={<Navigate to={globalRoutes.dashboard.path} replace />} />
-                <Route path={globalRoutes.dashboard.path} element={<DashboardPage />} />
-                <Route path={globalRoutes.cases.path} element={<CasesPage />} />
-                <Route path={casePath} element={<CaseWorkspaceLayout />}>
-                  <Route index element={<CasePage />} />
-                  {modules.map((module) => (
-                    <Route key={module.path} path={module.path} element={<ModulePage module={module} />} />
-                  ))}
+              <Route element={<CaseContextLayout />}>
+                <Route element={<AppLayout />}>
+                  <Route index element={<Navigate to={globalRoutes.dashboard.path} replace />} />
+                  <Route path={globalRoutes.dashboard.path} element={<DashboardPage />} />
+                  <Route path={globalRoutes.cases.path} element={<CasesPage />} />
+                  <Route path={casePath} element={<CaseWorkspaceLayout />}>
+                    <Route index element={<CasePage />} />
+                    {modules.map((module) => (
+                      <Route key={module.path} path={module.path} element={<ModulePage module={module} />} />
+                    ))}
+                  </Route>
+                  <Route element={<RequireAdministrator />}>
+                    <Route path={globalRoutes.administration.path} element={<AdministrationPage />} />
+                  </Route>
+                  <Route path="/account" element={<AccountPage />} />
+                  <Route path={globalRoutes.settings.path} element={<SettingsPage />} />
+                  <Route path={globalRoutes.system.path} element={<SystemHealthPage />} />
+                  <Route path="*" element={<NotFoundPage />} />
                 </Route>
-                <Route element={<RequireAdministrator />}>
-                  <Route path={globalRoutes.administration.path} element={<AdministrationPage />} />
-                </Route>
-                <Route path="/account" element={<AccountPage />} />
-                <Route path={globalRoutes.settings.path} element={<SettingsPage />} />
-                <Route path={globalRoutes.system.path} element={<SystemHealthPage />} />
-                <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>
           </Routes>

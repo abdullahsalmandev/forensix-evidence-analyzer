@@ -1,16 +1,14 @@
 import { createContext, useContext } from 'react'
+import type { CaseDetail } from './client'
 
-export type CaseSummary = {
-  id: string
-  title: string
-  status: string
-  evidenceContext: string
-}
+export const CaseContext = createContext<{
+  active: CaseDetail | null; pending: boolean; unavailable: boolean; refresh: () => void
+}>({ active: null, pending: false, unavailable: false, refresh: () => undefined })
 
-// A future provider may supply a case returned by the authorized case API.
-export const CaseContext = createContext<CaseSummary | null>(null)
-
-export function useActiveCase() {
+export function useCaseContext() {
   return useContext(CaseContext)
 }
 
+export function useActiveCase() {
+  return useCaseContext().active
+}

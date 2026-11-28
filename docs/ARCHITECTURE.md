@@ -36,14 +36,21 @@ liveness, readiness, and system information independently. The liveness and read
 timestamps reflect their respective last verified responses.
 
 `frontend/src/navigation/routes.ts` defines navigation metadata and case module routes.
-The case workspace boundary receives a candidate case identifier from routing and compares
-it with the separately resolved case context. The context has no current source of case data.
-A future backend integration must supply an authorized case before case actions can become
-available. The server owns authorization.
+The case workspace boundary resolves the route identifier through the case detail API
+before exposing case navigation or investigation content. Case context is revalidated
+on navigation and in the background. The server owns authorization.
 
 Tailwind semantic tokens and native UI primitives define the visual and interaction language.
 UI preferences are isolated from query state and stored in the browser. The workspace
 clock and health timestamps default to UTC.
+
+## Case authorization and workspace
+
+Case endpoints resolve current sessions, roles, assignments, and lifecycle state.
+Administrator metadata and member investigation content have separate response schemas.
+The workspace loads authorized context from the route and rechecks it when the case changes.
+Case activity and immutable note revisions are stored separately from the security audit log.
+[Case management](CASE_MANAGEMENT.md)
 
 ## Evidence storage and planned flow
 

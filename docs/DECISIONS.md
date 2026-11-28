@@ -54,3 +54,11 @@ Retain spent digests until session expiry and revoke the token family on reuse. 
 user and session state on protected requests. Use signed origin-bound CSRF handling for
 browser writes, PostgreSQL-backed throttling, and an interactive bootstrap command.
 [Authentication specification](AUTHENTICATION.md)
+
+## 009 · Case authorization and attributed history
+
+**Accepted.** Separate operator metadata from assigned investigation content at the API.
+Serialize case and account authorization changes using the same PostgreSQL lock, with
+case versions and note revision numbers detecting stale edits. Store case activity and
+note revisions under append-only grants separate from security audit access.
+[Case management](CASE_MANAGEMENT.md)

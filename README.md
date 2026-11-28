@@ -47,12 +47,15 @@ python3.12 -m venv .venv
 (cd frontend && npx playwright install chromium && npm run test:browser)
 ```
 
+[Case management and Milestone 04 upgrade](docs/CASE_MANAGEMENT.md)
+
 ## Current status
 
-The frontend workbench, versioned status API, PostgreSQL connectivity, Alembic infrastructure,
-and idle background worker are implemented. Six domain tables and separated PostgreSQL identities are in place. The UI includes persisted sidebar, density, and
-timezone preferences. Case and analysis routes display their availability and context requirements. Authentication, user administration, and session management are implemented. Case management, evidence ingestion,
-custody, job execution, forensic analysis, and reports are future milestones.
-Keep real evidence outside this development foundation until case authorization and evidence
+The workbench includes live API and PostgreSQL status, authentication, session management,
+user administration, and case management. Signed-in users see cases and dashboard counts
+within their authorized scope. The case workspace includes assignments, lifecycle actions,
+notes with revision history, and attributed activity. Sidebar, density, and timezone
+preferences persist locally. Evidence intake, custody, job execution, forensic analysis,
+and reports are future milestones. Keep real evidence outside the workbench until evidence
 preservation controls are implemented. See the [architecture](docs/ARCHITECTURE.md),
 [security model](docs/SECURITY.md), [roadmap](docs/ROADMAP.md), and [decisions](docs/DECISIONS.md).

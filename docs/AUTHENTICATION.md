@@ -153,8 +153,8 @@ password changes and resets, user creation and edits, activation, deactivation, 
 and authorization denial. Success events share the mutation transaction. Failed login and
 authorization denial events use explicit commits before an error response.
 
-The deployment is a local development workbench. External identity, MFA, and case-level
-permissions are future work. The ordinary security audit log is separate from cryptographic
+The deployment is a local development workbench. External identity and MFA are future work. The case service
+combines current application role and active membership. [Case permissions](CASE_MANAGEMENT.md#permissions-and-disclosure) The ordinary security audit log is separate from cryptographic
 custody. Assume a database administrator can alter database records. The key and cookie
 settings are deployment-specific. A signing-key change invalidates access JWTs and CSRF proofs. Refresh sessions remain valid
 until revoked or expired.

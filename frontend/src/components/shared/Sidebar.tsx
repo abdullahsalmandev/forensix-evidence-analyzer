@@ -33,7 +33,7 @@ export function Sidebar({ collapsed, toggle }: { collapsed: boolean; toggle: () 
                 const selected = matchPath(pattern, pathname) !== null
                 const caseOverview = item.path === globalRoutes.cases.path && matchPath(casePath, pathname) !== null
                 const target = scoped && activeCase ? caseHref(activeCase.id, item.path) : item.path
-                const unavailable = scoped && !activeCase
+                const unavailable = scoped && !activeCase?.content_access
                 const Icon = item.icon
                 const row = cn('flex min-h-8 items-center gap-2.5 rounded-md border border-transparent px-2 text-[0.8rem]',
                   collapsed && 'justify-center px-0',
@@ -43,7 +43,7 @@ export function Sidebar({ collapsed, toggle }: { collapsed: boolean; toggle: () 
                 const content = <><Icon aria-hidden="true" size={16} strokeWidth={1.7} className="shrink-0" />
                   {!collapsed && <><span className="min-w-0 flex-1 truncate">{item.label}</span>
                     {unavailable && <LockKeyhole aria-hidden="true" size={11} className="shrink-0 opacity-80" />}</>}</>
-                const label = unavailable ? `${item.label} — requires an active case` : item.label
+                const label = unavailable ? `${item.label} — requires an active investigation assignment` : item.label
                 const element = unavailable
                   ? <span role="link" aria-disabled="true" aria-label={label} aria-current={selected ? 'page' : undefined}
                       tabIndex={0} className={row}>{content}</span>

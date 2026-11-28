@@ -11,7 +11,7 @@ revision in `forensix.alembic_version`.
 | --- | --- | --- | --- |
 | Bootstrap administrator (`POSTGRES_USER`) | Yes | Administrative control | Provisioning and authorized database administration. Receives the bootstrap password in `db` and the explicit `provision` command. |
 | `forensix_migrator` | Yes | Owner | Owns objects it creates and applies migrations and grants. Receives only the migration password. |
-| `forensix_api` | Yes | Usage | Reads and inserts users, sessions, cases, memberships, and notes. Updates selected columns on users, sessions, cases, and membership revocation. Rotates refresh digests and maintains login counters. Appends audit events using prescribed columns. Can call `nextval` on the case sequence. |
+| `forensix_api` | Yes | Usage | Reads and inserts users, sessions, cases, memberships, notes, note revisions, and case activity. Updates selected columns on users, sessions, cases, notes, and membership revocation. Rotates refresh digests and maintains login counters. Appends security audit events using prescribed columns. Can call `nextval` on the case sequence. |
 | `forensix_worker` | Yes | No access | Connectivity checks only. Future job-table privileges require explicit migrations. |
 | `PUBLIC` | No grant on this database | No grant on `public` or `forensix` | No application table grants. |
 
@@ -26,11 +26,10 @@ custom consumers of that schema before upgrading a customized database.
 [PostgreSQL schema and search-path guidance](https://www.postgresql.org/docs/16/ddl-schemas.html)
 
 Application roles `ADMINISTRATOR`, `INVESTIGATOR`, and `REVIEWER` are data in `users`.
-They do not map to PostgreSQL logins. Future services must combine application role and
-active case membership. Administrative case metadata can be managed under a separate
+They do not map to PostgreSQL logins. Case services combine application role and active case membership. Administrative case metadata can be managed under a separate
 authorization decision from evidence, notes, and findings. Administrative role alone
-will confer no access to those contents. API database credentials can read rows across
-cases, so future server-side authorization is required before introducing case APIs.
+confers no access to those contents. API database credentials can read rows across
+cases, so the case API applies per-user authorization to every query.
 
 ## Entities
 
@@ -45,6 +44,11 @@ erDiagram
     USERS |o--o{ CASE_MEMBERS : revokes
     CASES ||--o{ CASE_NOTES : contains
     USERS ||--o{ CASE_NOTES : authors
+    CASE_NOTES ||--o{ CASE_NOTE_REVISIONS : retains
+    USERS ||--o{ CASE_NOTE_REVISIONS : edits
+    CASES ||--o{ CASE_ACTIVITY_EVENTS : records
+    USERS ||--o{ CASE_ACTIVITY_EVENTS : acts
+    USERS |o--o{ CASE_ACTIVITY_EVENTS : targeted
     USERS |o--o{ SECURITY_AUDIT_EVENTS : acts
 ```
 
@@ -58,9 +62,11 @@ ORM updates set `updated_at`. Raw updates must set it explicitly.
 | --- | --- |
 | `users` | `username varchar(64)`, `email varchar(254)`, `display_name varchar(160)`, `password_hash varchar(512)`, `role varchar(16)`, `is_active boolean default true`, `created_at`, `updated_at`, nullable `last_login_at`, nullable `password_changed_at` |
 | `auth_sessions` | `user_id → users`, `refresh_token_hash varchar(64)`, `created_at`, `expires_at`, nullable `last_used_at`, nullable `revoked_at`, nullable `revocation_reason varchar(120)` |
-| `cases` | `case_number varchar(40)`, `title varchar(240)`, nullable `description text`, `status varchar(16) default OPEN`, `priority varchar(8) default MEDIUM`, `classification varchar(16) default INTERNAL`, `created_by → users`, nullable `lead_investigator_id → users`, `created_at`, `updated_at`, nullable `closed_at`, nullable `archived_at` |
+| `cases` | `case_number varchar(40)`, `title varchar(240)`, nullable `description text`, `status varchar(16) default OPEN`, `priority varchar(8) default MEDIUM`, `classification varchar(16) default INTERNAL`, `created_by → users`, nullable `lead_investigator_id → users`, `created_at`, `updated_at`, nullable `closed_at`, nullable `archived_at`, `version integer default 1` |
 | `case_members` | `case_id → cases`, `user_id → users`, `assigned_by → users`, `assigned_at`, nullable `revoked_at`, nullable `revoked_by → users` |
-| `case_notes` | `case_id → cases`, `author_id → users`, `content text`, `created_at`, `updated_at` |
+| `case_notes` | `case_id → cases`, `author_id → users`, `content text`, `created_at`, `updated_at`, `revision integer default 1` |
+| `case_note_revisions` | `note_id → case_notes`, `changed_by → users`, `revision integer`, `content text`, `saved_at`, `replaced_at` |
+| `case_activity_events` | `case_id → cases`, `actor_id → users`, nullable `target_user_id → users`, `event_type varchar(40)`, nullable `from_status` and `to_status varchar(16)`, nullable `reason varchar(1000)`, `occurred_at` |
 | `security_audit_events` | Nullable `actor_id → users`, `event_type varchar(64)`, `outcome varchar(8)`, nullable `target_type varchar(32)`, nullable `target_id UUID`, nullable `request_id UUID`, `details JSONB default {}`, `occurred_at` |
 
 ### Constraints and access paths
@@ -89,17 +95,18 @@ ORM updates set `updated_at`. Raw updates must set it explicitly.
   Classification is `INTERNAL`, `CONFIDENTIAL`, or `RESTRICTED`. Close time is required
   for closed and archived cases. Archive time exists only for an archived case and follows
   or equals close time. Indexes cover `(status, created_at)`, chronological listing, and both
-  user references. Future services must authorize lifecycle transitions and lead assignment,
-  lock the case or check its expected state under concurrency, and record the actor.
+  user references. The case service authorizes lifecycle transitions and lead assignment,
+  serializes writes, checks the expected case version, and records the actor.
 - **Members.** A partial unique index permits one unrevoked record for `(case_id, user_id)`.
   Its reverse `(user_id, case_id)` partial index serves authorized-case lookup. Separate
   full indexes serve case and user history and the assigner and revoker foreign keys.
   Revocation requires a recorded actor and time on or after assignment. A trigger prevents
   changing a revoked membership's revocation fields. Reassignment inserts a new row.
 - **Notes.** Content must contain a non-whitespace character. The API role can read or
-  insert notes. A future editing implementation must retain revisions with authenticated
-  actors and associated custody events before adding edit privileges. Indexes cover
-  `(case_id, created_at)` and author.
+  insert notes and update only note content, revision, and update time. Author edits preserve
+  prior revisions with an authenticated actor. Custody integration remains future work. Indexes cover
+  `(case_id, created_at)` and author. Each historical revision is unique per note and revision
+  number. Case activity is indexed by case, occurrence time, and ID.
 - **Security audit.** The original event types in revision 0001 are `LOGIN_SUCCEEDED`, `LOGIN_FAILED`,
   `SESSION_REVOKED`, `USER_CREATED`, `USER_DEACTIVATED`, `ROLE_CHANGED`,
   `AUTHORIZATION_DENIED`, `CASE_ACCESS_GRANTED`, and `CASE_ACCESS_REVOKED`. Outcomes
@@ -188,14 +195,16 @@ docker compose run --rm migrate alembic check
 docker compose run --rm migrate alembic upgrade head --sql
 ```
 
-Run the revision's destructive downgrade only on a disposable database. It removes
-the six domain tables, case-number sequence, and membership trigger function, and retains
-the provisioned schema and roles.
+Run destructive downgrades only on disposable databases. Downgrading to `base` removes
+the managed tables, case-number sequence, and membership trigger function while retaining
+the provisioned schema and roles. See [case migration limits](CASE_MANAGEMENT.md#upgrade-and-verification)
+for revision `0003`.
 
 ## Current limits
 
 Authentication and administrator account management are implemented. Initial account setup
-requires an interactive operator command. Case authorization is future work.
+requires an interactive operator command. Case authorization is implemented in the API.
+[Case grants and revision 0003](CASE_MANAGEMENT.md#upgrade-and-verification)
 [Authentication and revision 0002](AUTHENTICATION.md)
 The worker owns no job table privileges, and readiness checks report connectivity
 without asserting that migrations have been applied. Security audit permissions and

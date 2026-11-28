@@ -12,6 +12,12 @@ const profile = {
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: profile }))
+  await page.route('**/api/v1/dashboard/summary', (route) => route.fulfill({
+    json: { total: 0, counts: { OPEN: 0, UNDER_ANALYSIS: 0, UNDER_REVIEW: 0, CLOSED: 0, ARCHIVED: 0 }, recent: [] },
+  }))
+  await page.route('**/api/v1/cases?*', (route) => route.fulfill({
+    json: { items: [], total: 0, page: 1, page_size: 20 },
+  }))
 })
 
 async function mockHealth(page: Page) {
@@ -28,8 +34,8 @@ test('root opens the dashboard and renders the application shell', async ({ page
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible()
   const overview = page.getByRole('region', { name: 'Workspace overview' })
-  await expect(overview.getByText('Unavailable', { exact: true })).toHaveCount(4)
-  await expect(page.getByRole('region', { name: 'Investigation workspace' }).getByText('No active case')).toBeVisible()
+  await expect(overview.getByText('Unavailable', { exact: true })).toHaveCount(3)
+  await expect(page.getByRole('region', { name: 'Investigation workspace' }).getByText('No visible cases')).toBeVisible()
   await expect(page.getByRole('contentinfo', { name: 'Workbench status' })).toContainText('Local deployment')
   await expect(page.getByRole('contentinfo').locator('time')).toContainText('UTC')
 })
@@ -43,8 +49,8 @@ test('sidebar highlights routes and supports keyboard navigation', async ({ page
   await page.keyboard.press('Enter')
   await expect(navigation.getByRole('link', { name: 'Cases', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('main')).toBeFocused()
-  await expect(page.getByRole('heading', { name: 'Case management unavailable' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /create case/i })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'No visible cases' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New Case' })).toBeVisible()
 })
 
 test('sidebar collapse persists and collapsed entries have a focus tooltip', async ({ page }) => {
@@ -72,18 +78,29 @@ test('case navigation stays unavailable and all case deep links resolve safely',
   await expect(page).toHaveURL(/\/cases$/)
 
   await page.goto('/cases/unverified-id')
-  await expect(page.getByRole('heading', { level: 1, name: 'Case workspace' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Case unavailable' })).toBeVisible()
+  await page.goto('/cases/unverified-id/files')
+  await expect(page.getByRole('heading', { name: 'Case unavailable' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'File Explorer' })).toHaveCount(0)
+
+  const id = '0f995b59-3ce6-48e6-9dc0-13c810d581b4'
+  const stamp = '2026-11-28T15:00:00Z'
+  await page.route(`**/api/v1/cases/${id}`, (route) => route.fulfill({ json: {
+    id, case_number: 'FX-2026-0042', title: 'Synthetic authorized case', status: 'OPEN',
+    priority: 'MEDIUM', classification: 'INTERNAL', created_at: stamp, updated_at: stamp,
+    content_access: true, description: null, lead_investigator: null, can_edit: true,
+    version: 1, can_manage_members: false, can_add_note: true, transitions: [],
+  } }))
   for (const [route, label] of [
     ['evidence', 'Evidence'], ['files', 'File Explorer'], ['deleted-files', 'Deleted Files'],
     ['carving', 'File Carving'], ['signatures', 'Signature Analysis'], ['hashes', 'Hash Analysis'],
     ['yara', 'YARA Scanner'], ['artifacts', 'Artifacts'], ['timeline', 'Timeline'],
     ['search', 'Search'], ['findings', 'Findings'], ['custody', 'Chain of Custody'], ['reports', 'Reports'],
   ]) {
-    await page.goto(`/cases/unverified-id/${route}`)
+    await page.goto(`/cases/${id}/${route}`)
     await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible()
-    await expect(page.getByText('Module unavailable', { exact: true })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Case context unavailable' })).toBeVisible()
-    await expect(page.getByText('unverified-id', { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'FX-2026-0042 · Case overview' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Module unavailable' })).toBeVisible()
   }
   const nav = page.getByRole('navigation', { name: 'Primary' })
   await expect(nav.getByRole('link', { name: /Reports/ })).toHaveAttribute('aria-current', 'page')
@@ -204,6 +221,8 @@ test('live deployment integrates real health, information, and readiness respons
     expect(response.headers()['x-request-id']).toBeTruthy()
   }
   await page.unroute('**/api/v1/auth/me')
+  await page.unroute('**/api/v1/dashboard/summary')
+  await page.unroute('**/api/v1/cases?*')
   await page.goto('/system')
   await page.getByLabel('Username').fill(process.env.FORENSIX_TEST_ADMIN_USERNAME ?? '')
   await page.getByLabel('Password', { exact: true }).fill(process.env.FORENSIX_TEST_ADMIN_PASSWORD ?? '')
@@ -218,7 +237,7 @@ test('live deployment integrates real health, information, and readiness respons
   if (directory) {
     for (const [route, filename] of [
       ['/system', 'system-health'], ['/dashboard', 'dashboard'], ['/cases', 'cases'],
-      ['/cases/unverified-id/files', 'file-explorer-unavailable'], ['/settings', 'settings'],
+      ['/settings', 'settings'],
     ]) {
       await page.goto(route)
       await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible()

@@ -10,6 +10,8 @@ import { casePath, globalRoutes, modules } from './navigation/routes'
 import { AccountPage, ChangePasswordPage } from './pages/AccountPage'
 import { AdministrationPage } from './pages/AdministrationPage'
 import { ModulePage, NotFoundPage } from './pages/AvailabilityPages'
+import { CustodyPage } from "./pages/CustodyPage"
+import { EvidencePage } from "./pages/EvidencePage"
 import { CasePage } from './pages/CasePage'
 import { CasesPage } from './pages/CasesPage'
 import { DashboardPage } from './pages/DashboardPage'
@@ -36,7 +38,7 @@ export default function App() {
                   <Route path={casePath} element={<CaseWorkspaceLayout />}>
                     <Route index element={<CasePage />} />
                     {modules.map((module) => (
-                      <Route key={module.path} path={module.path} element={<ModulePage module={module} />} />
+                      <Route key={module.path} path={module.path} element={module.path === "evidence" ? <EvidencePage /> : module.path === "custody" ? <CustodyPage /> : <ModulePage module={module} />} />
                     ))}
                   </Route>
                   <Route element={<RequireAdministrator />}>

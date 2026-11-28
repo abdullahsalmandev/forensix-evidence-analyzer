@@ -224,3 +224,28 @@ older constraint. Run these commands after the initial migration and before the 
 "${test_compose[@]}" run --rm migrate
 "${test_compose[@]}" run --rm migrate alembic check
 ```
+
+## Custody and evidence verification
+
+Run `pytest tests/test_custody_evidence.py` against a disposable `*_test` database to
+exercise the authenticated endpoints and actual restricted PostgreSQL identities. To
+test the history migration, seed a synthetic case and activity row at revision 0003
+before upgrading. For libewf behavior testing, use the small reference fixture and
+configuration in [Evidence](EVIDENCE.md#reference-validation). The live Playwright
+case suite includes intake, manual verification, and signed checkpoint export and
+verification. Use the isolated administrator variables documented for the authentication
+suite. Existing database and evidence volumes are outside this test workflow.
+
+Milestone 06 validation on Linux passed 102 pytest tests, 10 frontend unit tests, and
+24 Chromium tests against an isolated four-service Compose deployment. Ruff, ESLint,
+TypeScript, the production build, and Alembic drift checks passed. A synthetic
+64 MiB upload used HTTP chunked transfer through Nginx and matched both streaming
+baselines during preservation and re-verification. The single-file and four-segment
+E01 fixtures matched their expected decoded hashes. Docker reproduced the segmented
+reference digest and kept signing material out of the worker. Migration tests covered
+a preexisting case, the supported downgrade, and refusal once protected records exist.
+Format validation covers the documented fixtures and Linux build.
+The exported browser checkpoint also verified offline with the public key retrieved
+independently from the API container. The largest end-to-end upload tested was 64 MiB.
+The backend run emitted one Pydantic `UnsupportedFieldAttributeWarning` about the
+`page` alias during the case concurrency test.

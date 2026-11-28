@@ -16,3 +16,5 @@ __all__ = [
     "LoginThrottle",
     "RefreshHistory",
 ]
+
+from app.models import evidence as evidence

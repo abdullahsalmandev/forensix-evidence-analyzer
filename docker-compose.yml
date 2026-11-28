@@ -4,7 +4,10 @@ x-python-env: &python-env
 
 x-python-service: &python-service
   image: forensix-backend:local
-  build: ./backend
+  build:
+    context: ./backend
+    args:
+      FORENSIX_ENABLE_EWF: ${FORENSIX_ENABLE_EWF:-0}
   environment: *python-env
   depends_on:
     db:
@@ -55,6 +58,7 @@ services:
     volumes:
       - preserved:/storage/preserved
       - derived:/storage/derived:ro
+      - custody_keys:/custody
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).close()"]
       interval: 10s
@@ -129,3 +133,4 @@ volumes:
   postgres:
   preserved:
   derived:
+  custody_keys:

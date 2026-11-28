@@ -39,16 +39,31 @@ receive operational metadata. Investigation descriptions, notes and revision his
 require an active Investigator or Reviewer assignment. Unauthorized nested IDs are
 rejected at the case boundary. [Permission matrix](CASE_MANAGEMENT.md#permissions-and-disclosure)
 
-## Evidence invariants for future work
+## Evidence invariants
 
 - Preserve originals byte for byte. Analyzers use read-only readers. Never execute evidence.
 - Use SHA-256 as the primary integrity digest. Calculate MD5 for forensic interoperability.
 - Use server-generated storage identifiers and path containment. Reject traversal and unsafe
   links. Keep derivatives separate and trace every result to source evidence and its location.
 - Enforce case-level authorization on the server before access, processing, or export.
-- Keep custody events append-only and hash-chained. Add Ed25519-signed checkpoints and key
-  management with a verification procedure.
+- Keep custody events append-only and hash-chained. Use Ed25519-signed checkpoints and
+  retain a trusted public key separately.
 - Control parser privileges, resources, filesystem access, and outbound access. Keep evidence
   contents local and keep credentials and investigation details out of general logs.
 - Report unavailable features and incomplete analysis explicitly. Never fabricate forensic
   results. Validate claims against known-ground-truth fixtures before enabling a capability.
+
+## Milestone 06 controls
+
+Custody entries and checkpoint history are append-only to runtime identities. The
+case-specific chain and signed export provide verification against independently
+retained trust anchors. The API-only Ed25519 key is stored outside PostgreSQL.
+Preserved originals are referenced using generated UUIDs, streamed with byte limits,
+and rechecked before publication. Explicit pending states cover interrupted intake.
+Nested evidence and checkpoint IDs are scoped to the authorized case. A recorded
+integrity failure blocks future analysis even after a later matching observation. See
+[Custody](CUSTODY.md) and [Evidence](EVIDENCE.md) for verification limits and trust assumptions.
+
+The optional libewf helper shares the API user's filesystem permissions. Its process
+boundary limits decoded bytes, memory, CPU time, and wall time. Keep evidence-host and
+signing-key storage access restricted to trusted operators.

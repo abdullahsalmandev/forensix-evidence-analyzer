@@ -47,6 +47,8 @@ class Settings(DatabaseSettings):
     database_role = API_ROLE
     database_password: SecretStr = Field(validation_alias="FORENSIX_API_PASSWORD")
     forensix_cors_origins: list[str] = []
+    forensix_preserved_root: Path = Path("/storage/preserved")
+    forensix_custody_key: Path = Path("/custody/signing.key")
 
     @field_validator("forensix_cors_origins")
     @classmethod

@@ -52,19 +52,13 @@ The workspace loads authorized context from the route and rechecks it when the c
 Case activity and immutable note revisions are stored separately from the security audit log.
 [Case management](CASE_MANAGEMENT.md)
 
-## Evidence storage and planned flow
+## Evidence storage and flow
 
-Compose uses separate named volumes for PostgreSQL, preserved originals, and derivatives.
-The API can write to the preserved volume for future intake. The worker mounts originals
-read-only and can write derivatives. The API mounts derivatives read-only. The ignored
-`storage/` directory reserves paths for host-mode work. No application code uses evidence
-storage in this milestone.
-
-Future intake will stage data, calculate and verify SHA-256 and compatibility MD5, preserve an
-original under a system-generated identifier, and record custody and provenance. Authorized
-analysis will claim persistent jobs, read the preserved object, and persist attributable results
-and derivative locations. Findings and reports will reference those records and their source
-identifiers. Large binaries stay on disk.
+Compose uses separate named volumes for PostgreSQL, preserved originals, derived artifacts,
+and API signing material. The API stages and preserves evidence locally. The worker mounts
+originals read-only and can write derivatives. The API mounts derivatives read-only.
+Persistent analysis jobs, result provenance, and derivative publication are planned for
+the forensic milestones. [Evidence](EVIDENCE.md) · [Custody](CUSTODY.md)
 
 ## Database conventions
 

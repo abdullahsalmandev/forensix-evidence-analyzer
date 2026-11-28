@@ -10,6 +10,7 @@ from app.models import Case, CaseActivity, CaseMember, CaseNote, NoteRevision, U
 from app.models.case_history import CaseEvent
 from app.models.cases import case_number_sequence
 from app.models.common import CaseStatus, Classification, Priority, UserRole
+from app.models.evidence import Evidence
 from app.schemas.cases import (
     Activity,
     ActivityDetail,
@@ -139,8 +140,20 @@ def dashboard(db: Database, actor: Reader) -> DashboardSummary:
     for state, count in db.execute(select(scope.c.status, func.count()).group_by(scope.c.status)):
         counts[state] = count
     recent = db.scalars(query.order_by(Case.updated_at.desc(), Case.id).limit(5))
+    evidence_count = evidence_size = 0
+    if actor.role in ASSIGNABLE:
+        evidence_count, evidence_size = db.execute(
+            select(func.count(), func.coalesce(func.sum(Evidence.size), 0)).where(
+                Evidence.case_id.in_(query.with_only_columns(Case.id)),
+                Evidence.preservation == "PRESERVED",
+            )
+        ).one()
     return DashboardSummary(
-        total=sum(counts.values()), counts=counts, recent=[summary(db, case) for case in recent]
+        total=sum(counts.values()),
+        counts=counts,
+        recent=[summary(db, case) for case in recent],
+        evidence_count=evidence_count,
+        evidence_size=evidence_size,
     )
 
 
@@ -454,7 +467,8 @@ def add_note(
         case_id=case.id, author_id=actor.id, content=payload.content, created_at=now, updated_at=now
     )
     db.add(note)
-    log_case(db, case, actor, CaseEvent.NOTE_CREATED, correlated(request))
+    db.flush()
+    log_case(db, case, actor, CaseEvent.NOTE_CREATED, correlated(request), subject=note.id)
     db.flush()
     result = note_view(note, case, actor)
     db.commit()
@@ -498,7 +512,7 @@ def edit_note(
         note.content = payload.content
         note.revision += 1
         note.updated_at = now
-        log_case(db, case, actor, CaseEvent.NOTE_UPDATED, correlated(request))
+        log_case(db, case, actor, CaseEvent.NOTE_UPDATED, correlated(request), subject=note.id)
     result = note_view(note, case, actor)
     db.commit()
     return result

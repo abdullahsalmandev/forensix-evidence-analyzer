@@ -9,15 +9,16 @@
 4. **Authentication implemented.** Sign-in, revocable sessions, role enforcement, and
    administrator-controlled account management.
 5. **Case management implemented.** Case-level authorization, lifecycle, notes, and attributed history.
-6. **Evidence intake and custody.** Logical files, immutable originals, streaming integrity
-   verification, hash-chained custody records, and signed checkpoints.
-7. **Persistent execution and readers.** Queue, retries, cancellation, RAW/E01 readers,
+6. **Custody & Evidence Integrity implemented.** RAW, E01 container, individual-file and
+   logical intake, streaming preservation and integrity checks, hash-chained custody,
+   and signed checkpoints. Optional EWF media hashing has a separate compatibility boundary.
+7. **Core Forensic Engine.** Queue, retries, cancellation, RAW/E01 readers,
    and partition and filesystem enumeration. Enable NTFS, FAT32, exFAT, and ext4 capabilities
    individually after validation.
-8. **File analysis and recovery.** Deleted file recovery, carving, signatures, known hashes,
+8. **Recovery & Threat Detection.** Deleted file recovery, carving, signatures, known hashes,
    and YARA.
-9. **Artifact analysis and search.** Browser history, Windows registry, EXIF, and keyword
+9. **Digital Investigation.** Browser history, Windows registry, EXIF, and keyword
    and regex search.
-10. **Investigation outputs.** Unified timeline, findings, and reproducible HTML/PDF reports.
-11. **Final validation.** Known-ground-truth testing, isolation and failure testing, tooling
+10. **Findings & Reporting.** Unified timeline, findings, and reproducible HTML/PDF reports.
+11. **Finalization.** Known-ground-truth testing, isolation and failure testing, tooling
    comparison, and documented capability limits.

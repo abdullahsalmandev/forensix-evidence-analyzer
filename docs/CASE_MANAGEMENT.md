@@ -140,3 +140,6 @@ future evidence APIs. Future custody can attach independently to committed case 
 and evidence events. Case metadata contains titles visible to administrators. Use titles
 that are appropriate for that operational audience. Application-level policy runs under a
 shared restricted database identity and does not provide per-user PostgreSQL row security.
+
+Future case mutations also append a custody event in the domain transaction. Existing
+cases start with an explicitly attributed migration snapshot. [Custody](CUSTODY.md)

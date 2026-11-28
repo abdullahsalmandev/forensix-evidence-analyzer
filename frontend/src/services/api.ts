@@ -16,12 +16,18 @@ export class UnavailableError extends HttpError {}
 export class NetworkError extends TypeError {}
 export class InvalidResponseError extends Error {}
 
-export async function request(
-  path: string, init: RequestInit = {}, sameOrigin = false,
-): Promise<unknown> {
-  if (sameOrigin && new URL(apiBase, window.location.origin).origin !== window.location.origin) {
+export function sameOriginApiUrl(path: string) {
+  const url = new URL(`${apiBase}${path}`, window.location.origin)
+  if (url.origin !== window.location.origin) {
     throw new NetworkError('Authentication requires a same-origin API')
   }
+  return url.href
+}
+
+export async function request(
+  path: string, init: RequestInit = {}, sameOrigin = false, timeout = 10_000,
+): Promise<unknown> {
+  if (sameOrigin) sameOriginApiUrl(path)
   const { signal } = init
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
@@ -30,7 +36,7 @@ export async function request(
     response = await fetch(`${apiBase}${path}`, {
       ...init,
       ...(sameOrigin ? { redirect: 'error', credentials: 'same-origin' } : {}),
-      signal: AbortSignal.any([AbortSignal.timeout(10_000), ...(signal ? [signal] : [])]),
+      signal: AbortSignal.any([AbortSignal.timeout(timeout), ...(signal ? [signal] : [])]),
       headers,
       cache: 'no-store',
     })

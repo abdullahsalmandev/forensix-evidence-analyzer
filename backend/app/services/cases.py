@@ -10,6 +10,7 @@ from app.models.common import CaseStatus, UserRole
 from app.schemas.cases import CaseDetail, CaseMetadata, CaseSummary, Person
 from app.security.cases import ASSIGNABLE, EDITABLE, TRANSITIONS, can_edit_case
 from app.services.authentication import audit, now_utc
+from app.services.custody import append
 
 
 def member_lookup(case_id: UUID, user_id: UUID):
@@ -96,6 +97,7 @@ def log_case(
     target: UUID | None = None,
     previous: CaseStatus | None = None,
     reason: str | None = None,
+    subject: UUID | None = None,
 ) -> None:
     db.add(
         CaseActivity(
@@ -108,6 +110,19 @@ def log_case(
             reason=reason,
             occurred_at=now_utc(),
         )
+    )
+    append(
+        db,
+        case.id,
+        actor.id,
+        kind.value,
+        {
+            "request_id": str(request_id),
+            "target_user_id": str(target) if target else None,
+            "subject_id": str(subject) if subject else None,
+            "from_status": previous,
+            "to_status": case.status if previous else None,
+        },
     )
     security_event = {
         CaseEvent.CREATED: "CASE_CREATED",

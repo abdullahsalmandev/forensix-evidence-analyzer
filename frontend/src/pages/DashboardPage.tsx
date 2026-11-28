@@ -6,10 +6,11 @@ import { buttonClasses } from '../components/ui/controls'
 import { EmptyState, PageHeader, Panel, SectionHeader } from '../components/ui/display'
 import { CaseCounts, CasesTable, useDashboard } from '../features/cases/components'
 import type { SystemHealth } from '../hooks/useSystemHealth'
+import { formatBytes } from '../features/evidence-workspace/client'
+import { useAuth } from '../features/auth/context'
 import { globalRoutes } from '../navigation/routes'
 
 const summaryMetrics = [
-  { label: 'Evidence items', icon: Database, explanation: 'Evidence intake pending' },
   { label: 'Pending analysis jobs', icon: Activity, explanation: 'Job queue pending' },
   { label: 'Findings', icon: ListChecks, explanation: 'Findings management pending' },
 ]
@@ -17,6 +18,7 @@ const summaryMetrics = [
 export function DashboardPage() {
   const health = useOutletContext<SystemHealth>()
   const dashboard = useDashboard()
+  const { user } = useAuth()
   return (
     <>
       <PageHeader title={globalRoutes.dashboard.label} icon={globalRoutes.dashboard.icon}
@@ -25,6 +27,12 @@ export function DashboardPage() {
         <h2 id="workspace-overview" className="mb-3 text-sm font-semibold">Workspace overview</h2>
         <CaseCounts dashboard={dashboard} />
         <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3 mt-3">
+          {user?.role !== 'ADMINISTRATOR' && <li className="rounded-lg border border-line bg-panel p-4">
+            <div className="flex items-center gap-2 text-sm font-medium"><Database size={16} />Preserved evidence</div>
+            {dashboard.isSuccess ? <p className="mt-4 text-sm">
+              <strong>{dashboard.data.evidence_count}</strong> items · {formatBytes(dashboard.data.evidence_size)}
+            </p> : <p className="mt-4 text-sm text-secondary">{dashboard.isPending ? 'Loading…' : 'Unavailable'}</p>}
+          </li>}
           {summaryMetrics.map((metric) => <SummaryCard key={metric.label} {...metric} />)}
         </ul>
       </section>

@@ -104,7 +104,7 @@ ORM updates set `updated_at`. Raw updates must set it explicitly.
   changing a revoked membership's revocation fields. Reassignment inserts a new row.
 - **Notes.** Content must contain a non-whitespace character. The API role can read or
   insert notes and update only note content, revision, and update time. Author edits preserve
-  prior revisions with an authenticated actor. Custody integration remains future work. Indexes cover
+  prior revisions with an authenticated actor. Indexes cover
   `(case_id, created_at)` and author. Each historical revision is unique per note and revision
   number. Case activity is indexed by case, occurrence time, and ID.
 - **Security audit.** The original event types in revision 0001 are `LOGIN_SUCCEEDED`, `LOGIN_FAILED`,
@@ -119,7 +119,7 @@ ORM updates set `updated_at`. Raw updates must set it explicitly.
   event ID and occurrence time. Indexes cover `(event_type, occurred_at)`,
   `(actor_id, occurred_at)`, and `occurred_at`. The table is append-only for the API
   role. Privileged administrators retain administrative control. Cryptographic
-  tamper evidence belongs to the future forensic custody chain.
+  cryptographic custody uses the dedicated custody tables.
 
 ## Transactions
 
@@ -209,3 +209,32 @@ requires an interactive operator command. Case authorization is implemented in t
 The worker owns no job table privileges, and readiness checks report connectivity
 without asserting that migrations have been applied. Security audit permissions and
 field constraints support future event writers. They do not provide cryptographic custody.
+
+## Milestone 06 upgrade
+
+Revision `0004_custody_evidence` creates the evidence, component, verification, custody
+entry, and checkpoint tables. It introduces case-specific evidence numbers and a composite
+case/evidence foreign key on custody entries. The API role can select and insert these
+records and update only the preservation and integrity columns on evidence. The worker
+receives no new database grants. The migrator owns the tables. Update, delete, and truncate
+are prohibited to the API role on custody entries and checkpoints.
+
+Back up the existing database and preserved volume before upgrading. Reuse the existing
+Compose project and its environment, leaving the database and preserved volumes in place.
+From the repository root:
+
+```bash
+docker compose stop frontend backend worker
+docker compose up -d --wait db
+docker compose run --build --rm migrate
+docker compose run --rm migrate alembic current
+docker compose run --rm migrate alembic check
+docker compose run --rm --no-deps backend python -m app.forensic.integrity.checkpoints
+docker compose up --build -d --wait
+```
+
+Run signing-key initialization once for a new key volume. The downgrade to
+`0003_case_management` is supported only if revision 0004 contains no evidence, checkpoints,
+or post-import custody events. For an active deployment, use a coordinated backup restore
+if rollback is necessary. See [custody migration behavior](CUSTODY.md) and
+[evidence reconciliation](EVIDENCE.md#resource-limits-and-failure-recovery).

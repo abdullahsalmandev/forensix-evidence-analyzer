@@ -13,6 +13,7 @@ docker compose config --quiet
 docker compose up -d --wait db
 docker compose run --build --rm provision
 docker compose run --rm migrate
+docker compose run --rm --no-deps backend python -m app.forensic.integrity.checkpoints
 docker compose up --build -d --wait
 ```
 
@@ -21,6 +22,9 @@ after setup. [Authentication setup and Milestone 03 upgrade](docs/AUTHENTICATION
 
 Existing Milestone 01 and 02 volumes use an in-place provisioning and migration procedure.
 [Existing-volume upgrade instructions](docs/DATABASE.md#upgrade-a-milestone-01-or-02-volume)
+
+Existing Milestone 05 deployments can upgrade in place.
+[Custody and evidence upgrade instructions](docs/DATABASE.md#milestone-06-upgrade)
 
 | URL | Purpose |
 | --- | --- |
@@ -55,7 +59,8 @@ The workbench includes live API and PostgreSQL status, authentication, session m
 user administration, and case management. Signed-in users see cases and dashboard counts
 within their authorized scope. The case workspace includes assignments, lifecycle actions,
 notes with revision history, and attributed activity. Sidebar, density, and timezone
-preferences persist locally. Evidence intake, custody, job execution, forensic analysis,
-and reports are future milestones. Keep real evidence outside the workbench until evidence
-preservation controls are implemented. See the [architecture](docs/ARCHITECTURE.md),
-[security model](docs/SECURITY.md), [roadmap](docs/ROADMAP.md), and [decisions](docs/DECISIONS.md).
+preferences persist locally. The Evidence and Chain of Custody workspaces support preserved
+uploads, baseline re-verification, case custody checks, and signed checkpoint export.
+Persistent analysis jobs, filesystem exploration, forensic analysis, and reports are planned.
+[Evidence](docs/EVIDENCE.md) · [Custody](docs/CUSTODY.md) · [Architecture](docs/ARCHITECTURE.md) ·
+[Security](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md)

@@ -43,14 +43,18 @@ async function coordinate<T>(action: () => Promise<T>): Promise<T> {
   return next
 }
 
-async function write(path: string, method: string, payload?: object) {
+export async function csrfToken() {
   const csrf = await request('/auth/csrf', {}, true)
   if (!csrf || typeof csrf !== 'object' || !('token' in csrf) || typeof csrf.token !== 'string') {
     throw new InvalidResponseError()
   }
-  const headers: Record<string, string> = { 'X-CSRF-Token': csrf.token }
+  return csrf.token
+}
+
+async function write(path: string, method: string, payload?: object, timeout?: number) {
+  const headers: Record<string, string> = { 'X-CSRF-Token': await csrfToken() }
   if (payload) headers['Content-Type'] = 'application/json'
-  return request(path, { method, headers, referrerPolicy: "same-origin", body: payload ? JSON.stringify(payload) : undefined }, true)
+  return request(path, { method, headers, referrerPolicy: "same-origin", body: payload ? JSON.stringify(payload) : undefined }, true, timeout)
 }
 
 function currentUser() {
@@ -89,6 +93,10 @@ export function login(username: string, password: string) {
 export function protectedWrite(path: string, method: string, payload?: object) {
   // Mutations are never retried automatically after an uncertain response.
   return coordinate(() => write(path, method, payload))
+}
+
+export function protectedLongWrite(path: string) {
+  return write(path, 'POST', undefined, 1_200_000)
 }
 
 export async function protectedGet(path: string, signal?: AbortSignal) {

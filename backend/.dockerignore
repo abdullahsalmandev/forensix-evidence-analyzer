@@ -6,3 +6,4 @@
 !migrations/**
 !alembic.ini
 !requirements.txt
+!requirements-ewf.txt

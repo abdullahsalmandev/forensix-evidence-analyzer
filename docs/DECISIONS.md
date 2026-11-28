@@ -62,3 +62,13 @@ Serialize case and account authorization changes using the same PostgreSQL lock,
 case versions and note revision numbers detecting stale edits. Store case activity and
 note revisions under append-only grants separate from security audit access.
 [Case management](CASE_MANAGEMENT.md)
+
+## 010 · Evidence publication and custody trust boundaries
+
+Acquisition uses a bounded streamed request, same-volume staging, and a pending database
+state. Recovery rechecks acquisition baselines before the API records preservation.
+PostgreSQL owns evidence metadata and attributed case chains. The API owns the signing
+key on a separate volume, with portable checkpoints for independent retention. The
+worker keeps read-only access to preserved bytes and receives no key or additional
+database grants. The optional libewf decoder runs in a short-lived resource-limited
+helper without database credentials in its environment.

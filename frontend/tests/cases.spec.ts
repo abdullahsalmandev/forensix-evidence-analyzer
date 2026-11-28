@@ -225,3 +225,50 @@ test('live Administrator, Investigator and Reviewer complete the case lifecycle'
     await review.context.close()
   }
 })
+
+test('live evidence import, integrity verification and signed custody export', async ({ page, browser }, testInfo) => {
+  test.skip(!process.env.FORENSIX_TEST_ADMIN_PASSWORD, 'Requires an isolated live deployment')
+  test.setTimeout(90000)
+  await page.goto('/dashboard')
+  await signIn(page, process.env.FORENSIX_TEST_ADMIN_USERNAME ?? '', process.env.FORENSIX_TEST_ADMIN_PASSWORD ?? '')
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  const investigator = await provisionInvestigator(page, browser, 'INVESTIGATOR')
+  const workflow = investigator.page
+  try {
+    const caseRoute = await createCase(workflow, `Synthetic intake ${randomUUID()}`, 'Browser integrity verification')
+    await workflow.goto(`${caseRoute}/evidence`)
+    await workflow.getByRole('button', { name: 'Import evidence' }).click()
+    const dialog = workflow.getByRole('dialog', { name: 'Import evidence' })
+    await dialog.getByLabel('Evidence files').setInputFiles({
+      name: 'reference.dd', mimeType: 'application/octet-stream', buffer: Buffer.from('abc'),
+    })
+    await dialog.getByLabel('Source information').fill('Synthetic Playwright fixture')
+    await dialog.getByRole('button', { name: 'Preserve evidence' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(workflow.getByText('1 preserved · 3 B total')).toBeVisible()
+    await workflow.getByRole('button', { name: /reference.dd/ }).click()
+    await expect(workflow.getByText('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')).toBeVisible()
+    await workflow.getByRole('button', { name: 'Verify integrity' }).click()
+    await expect(workflow.locator('summary').filter({ hasText: /^Verified ·/ })).toBeVisible()
+    const screens = process.env.FORENSIX_CASE_SCREENSHOTS
+    if (screens) await workflow.screenshot({ path: path.join(screens, 'evidence.png') })
+    await workflow.getByRole('link', { name: 'View associated custody records' }).click()
+    await expect(workflow.getByRole('heading', { name: 'Chain of Custody' })).toBeVisible()
+    await expect(workflow.getByText('Evidence integrity checked', { exact: false })).toBeVisible()
+    await workflow.getByRole('button', { name: 'Verify chain' }).click()
+    await expect(workflow.getByRole('status').filter({ hasText: 'Structurally valid' })).toBeVisible()
+    await workflow.getByRole('button', { name: 'Create signed checkpoint' }).click()
+    await workflow.getByRole('button', { name: 'Verify checkpoint', exact: true }).click()
+    await expect(workflow.getByRole('status').filter({ hasText: 'Checkpoint verified' })).toBeVisible()
+    const downloading = workflow.waitForEvent('download')
+    await workflow.getByRole('button', { name: 'Export checkpoint' }).click()
+    const checkpoint = testInfo.outputPath('checkpoint.json')
+    await (await downloading).saveAs(checkpoint)
+    await workflow.getByLabel('Saved checkpoint').setInputFiles(checkpoint)
+    await workflow.getByRole('button', { name: 'Verify saved checkpoint' }).click()
+    await expect(workflow.getByRole('status').filter({ hasText: 'Against saved checkpoint · Checkpoint verified' })).toBeVisible()
+    if (screens) await workflow.screenshot({ path: path.join(screens, 'custody.png') })
+  } finally {
+    await investigator.context.close()
+  }
+})

@@ -29,7 +29,7 @@ export type Activity = {
   from_status: CaseStatus | null; to_status: CaseStatus | null; reason?: string | null
 }
 export type Page<T> = { items: T[]; total: number; page: number; page_size: number }
-export type Dashboard = { total: number; counts: Record<CaseStatus, number>; recent: CaseSummary[] }
+export type Dashboard = { total: number; counts: Record<CaseStatus, number>; recent: CaseSummary[]; evidence_count: number; evidence_size: number }
 
 export function caseKey(userId: string | undefined, ...parts: unknown[]) {
   return ['protected', userId, 'cases', ...parts] as const
@@ -47,7 +47,7 @@ export function readCaseData<T>(path: string, signal?: AbortSignal) {
   return protectedGet(path, signal) as Promise<T>
 }
 
-export function writeCaseData<T>(path: string, method: string, payload: object = {}) {
+export function writeCaseData<T>(path: string, method: string, payload?: object) {
   return protectedWrite(path, method, payload) as Promise<T>
 }
 

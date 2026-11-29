@@ -287,3 +287,26 @@ docker compose up --build -d --wait
 Keep `FORENSIX_ENABLE_EWF=1` in the deployment environment when E01 analysis is
 required. Downgrade to revision 0005 is supported before any examination jobs
 or detection-set versions exist.
+
+## Milestone 09 upgrade
+
+Revision `0007_digital_investigation` adds `investigation_records`, indexed by
+case and timestamp and by job, attempt, and category. The API receives SELECT.
+The restricted worker can select and insert records. The timeline projects
+published data from existing tables and writes no extra rows. Protected history
+is scoped by case, evidence, job, and current attempt.
+
+Back up PostgreSQL, preserved evidence and derivatives. Reuse the Compose project,
+volumes, and signing key. Keep `FORENSIX_ENABLE_EWF=1` if E01 analysis is required.
+
+```bash
+docker compose stop frontend backend worker
+docker compose up -d --wait db
+docker compose run --build --rm migrate
+docker compose run --rm migrate alembic current
+docker compose run --rm migrate alembic check
+docker compose up --build -d --wait
+```
+
+Downgrade to revision 0006 is supported before any artifact extraction or content
+search job exists. The migration refuses to discard investigation history.

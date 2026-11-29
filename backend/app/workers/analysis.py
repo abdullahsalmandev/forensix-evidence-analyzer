@@ -12,11 +12,15 @@ from app.forensic.examination.analyzers import examine
 from app.forensic.examination.storage import attempt_path
 from app.forensic.filesystem.indexer import index
 from app.forensic.intake.storage import CHUNK, Hasher, InvalidIntake, directory
+from app.forensic.investigation.analyzers import content_search, extraction
 from app.forensic.readers.preserved import PreservedReader, Unsupported, open_reader
 from app.models.analysis import AnalysisJob, IndexedFile, IndexedVolume
 from app.models.examination import ExaminationResult
+from app.models.investigation import InvestigationRecord
 from app.repositories.analysis import LEASE, MAX_ATTEMPTS, case_gate, eligible, event, source
 from app.repositories.examination import KINDS, inputs
+from app.repositories.investigation import KINDS as INVESTIGATION_KINDS
+from app.repositories.investigation import file_inputs, sink
 from app.services.authentication import now_utc
 from app.services.evidence import compare, expected_parts
 
@@ -61,7 +65,9 @@ class Execution:
         self.stopping = stopping
         self.heartbeat = heartbeat
         self.last_check = 0.0
-        self.pending: list[IndexedFile | IndexedVolume | ExaminationResult] = []
+        self.pending: list[
+            IndexedFile | IndexedVolume | ExaminationResult | InvestigationRecord
+        ] = []
         self.context: AnalysisContext | None = None
 
     def invalidate_check(self) -> None:
@@ -94,7 +100,9 @@ class Execution:
         self.heartbeat()
         self.last_check = now
 
-    def save(self, record: IndexedFile | IndexedVolume | ExaminationResult) -> None:
+    def save(
+        self, record: IndexedFile | IndexedVolume | ExaminationResult | InvestigationRecord
+    ) -> None:
         # Persist each volume before file batches reference it.
         self.pending.append(record)
         if isinstance(record, IndexedVolume):
@@ -187,6 +195,11 @@ def process(
                 if folder.is_dir():
                     rmtree(folder)
 
+        if job.kind in INVESTIGATION_KINDS:
+            job.versions = job.versions | {
+                "investigation": "1",
+                **{name: version(name) for name in ("ExifRead", "python-registry", "regex")},
+            }
         db.commit()
         if not run.integrity(root, "ANALYSIS_PRECHECK"):
             run.finish("FAILED", "INTEGRITY_FAILED")
@@ -225,6 +238,14 @@ def process(
                     arguments, limited = inputs(db, job, derived_root, run.save)
                     run.context.incomplete = limited
                     examine(job.kind, run.context, arguments)
+                elif job.kind in INVESTIGATION_KINDS:
+                    files, derivatives, limited = file_inputs(db, job)
+                    run.context.incomplete = limited and job.config.get("scope") != "DERIVED"
+                    emit = sink(job, run.save)
+                    if job.kind == "ARTIFACT_EXTRACT":
+                        extraction(run.context, files, emit)
+                    else:
+                        content_search(run.context, files, derivatives, derived_root, emit)
                 else:
                     REGISTRY[job.kind](run.context)
             except IndexLimit:
@@ -234,7 +255,10 @@ def process(
         if not run.integrity(root, "ANALYSIS_POSTCHECK"):
             run.finish("FAILED", "INTEGRITY_FAILED")
         elif run.context.incomplete:
-            run.finish("PARTIAL", "INCOMPLETE_INDEX")
+            run.finish(
+                "PARTIAL",
+                "INCOMPLETE_INDEX" if job.kind == "FILESYSTEM_INDEX" else "INCOMPLETE_ANALYSIS",
+            )
         else:
             run.finish("COMPLETED")
     except Cancelled as exc:

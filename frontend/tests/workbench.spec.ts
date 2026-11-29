@@ -92,8 +92,7 @@ test('case navigation stays unavailable and all case deep links resolve safely',
     version: 1, can_manage_members: false, can_add_note: true, transitions: [],
   } }))
   for (const [route, label] of [
-    ['artifacts', 'Artifacts'], ['timeline', 'Timeline'],
-    ['search', 'Search'], ['findings', 'Findings'], ['reports', 'Reports'],
+    ['findings', 'Findings'], ['reports', 'Reports'],
   ]) {
     await page.goto(`/cases/${id}/${route}`)
     await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible()

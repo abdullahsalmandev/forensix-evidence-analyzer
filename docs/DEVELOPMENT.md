@@ -299,3 +299,31 @@ downgrade before examination use, refusal when history exists, and schema drift 
 The live Chromium suite passed 26 tests, including all five examination workspaces.
 Both browser downloads independently matched their ground-truth SHA-256 digests.
 Frontend lint, TypeScript, 10 unit tests and the production build passed.
+
+## Milestone 09 fixtures and validation
+
+`backend/tests/test_investigation.py` generates the SQLite browser and JPEG EXIF
+fixtures. Generate the REGF fixtures outside Git from the upstream
+`REORGANIZED_VALUES_TESTS` seed with hivexsh. Set `Select\Current` to DWORD 2 and
+create `ControlSet002\Enum\USBSTOR\Disk&Ven_ForensiX\FixtureSerial` with
+`FriendlyName=Synthetic USB` for SYSTEM. Populate SOFTWARE with
+`ProductName=Synthetic Windows` and an uninstall entry with
+`DisplayName=Synthetic App`. Populate the NTUSER.DAT RecentDocs key with
+`1=recent.txt`. Set `FORENSIX_SYSTEM_HIVE` to the SYSTEM file and put SOFTWARE
+and NTUSER.DAT beside it. Set `FORENSIX_CHROME_FIXTURE` to a generated Chrome
+SQLite file named `History` for the live browser workflow. Reuse the synthetic
+FAT32 recovery fixture to exercise selected derivative search and exact hash lookup.
+
+The full backend suite passed 128 tests. A separate native WAL-mode SQLite test
+returned only the base-snapshot records with a warning and preserved the source
+bytes. The Docker worker verified Chrome, Firefox, three REGF hives, EXIF GPS and
+unknown timezone handling, and regex timeout behavior with SQLite 3.40.1,
+ExifRead 3.5.1, python-registry 1.3.1, and regex 2026.9.10. The actual worker mount
+was read-only. Effective worker grants allowed investigation record insertion and
+denied updates, identity reads, and direct custody insertion. Migration checks
+covered upgrade from 0006, downgrade before new history, downgrade refusal after
+publication, offline SQL generation, and Alembic drift checks.
+The final Chromium run passed 27 tests against the isolated Compose deployment,
+including live evidence upload, indexing, extraction, text search, timeline
+filtering, and source navigation. Ruff, ESLint, TypeScript, the production build,
+and 10 frontend unit tests passed.

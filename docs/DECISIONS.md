@@ -87,3 +87,10 @@ Examination jobs bind to a published filesystem index and immutable detection-se
 versions. Results retain attempt identity, source references and content hashes.
 The worker publishes bounded files on the derived volume. The API serves authorized
 attachments only for the job's publishable attempt and verifies the stored hash.
+
+## 013 · Attempt-scoped investigation records and projected timeline
+
+Store normalized artifact observations and search hits by analysis job and attempt.
+Retain raw timestamps and explicit interpretation. Project the timeline from
+published forensic records and server job timestamps. Keep historical observations,
+uncertain timestamps, and investigation activity in separate views.

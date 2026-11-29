@@ -24,6 +24,11 @@ export function JobMonitor({ jobs, page, changePage, manage, busy, retryAllowed,
           <p className="break-all">{job.id}</p>
           {Object.entries(job.versions).map(([library, version]) => <p key={library}>{library} {version}</p>)}
           {job.retry_of && <p className="break-all">Retry of {job.retry_of}</p>}
+          {job.kind === 'CONTENT_SEARCH' && job.config && <dl className="break-all">
+            <dt>Search type</dt><dd>{label(String(job.config.mode))}</dd>
+            <dt>Query or pattern</dt><dd>{String(job.config.pattern ?? job.config.query ?? '')}</dd>
+            <dt>Sources</dt><dd>{label(String(job.config.scope))}</dd>
+          </dl>}
         </details>
         <div className="flex flex-wrap gap-2">
           {canBrowse && publishedJob(job) && <Button onClick={() => onSelect(job)}>Browse this run</Button>}

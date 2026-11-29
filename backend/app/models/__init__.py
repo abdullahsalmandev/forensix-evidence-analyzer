@@ -20,3 +20,4 @@ __all__ = [
 from app.models import analysis as analysis
 from app.models import evidence as evidence
 from app.models import examination as examination
+from app.models import investigation as investigation

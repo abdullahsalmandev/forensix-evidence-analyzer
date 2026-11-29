@@ -84,3 +84,12 @@ published derivative SHA-256. The API mounts derivatives read-only. The worker
 writes those bytes under generated directories and never writes preserved sources.
 Shared detection versions are administrator-controlled. YARA disables external
 includes and imports and persists bounded offsets and metadata.
+
+## Digital investigation
+
+Browser SQLite queries run on a bounded in-memory working copy with trusted schemas
+disabled. Browser URLs, GPS and registry values are rendered as text. The worker
+makes no network requests from extracted artifacts. Regex matching has a per-file
+timeout and scan budget. Artifact and search outputs are available only from
+published, case-authorized attempts. Offline registry extraction uses allowlisted
+paths and fields. See [Artifacts](ARTIFACTS.md) and [Search](SEARCH.md).

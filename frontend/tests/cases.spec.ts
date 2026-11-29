@@ -372,3 +372,69 @@ test('live examination modules recover, carve, classify and scan real evidence',
     await investigator.context.close()
   }
 })
+
+test('live Artifacts, Search and Timeline use indexed browser evidence', async ({ page, browser }) => {
+  const history = process.env.FORENSIX_CHROME_FIXTURE
+  test.skip(!process.env.FORENSIX_TEST_ADMIN_PASSWORD || !history, 'Requires the isolated live deployment and browser DB fixture')
+  test.setTimeout(90000)
+  await page.goto('/dashboard')
+  await signIn(page, process.env.FORENSIX_TEST_ADMIN_USERNAME ?? '', process.env.FORENSIX_TEST_ADMIN_PASSWORD ?? '')
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  const investigator = await provisionInvestigator(page, browser, 'INVESTIGATOR')
+  const workflow = investigator.page
+  const screens = process.env.FORENSIX_CASE_SCREENSHOTS
+  try {
+    const route = await createCase(workflow, `Investigation ${randomUUID()}`, 'Synthetic browser investigation')
+    await workflow.goto(`${route}/evidence`)
+    await workflow.getByRole('button', { name: 'Import evidence' }).click()
+    let dialog = workflow.getByRole('dialog', { name: 'Import evidence' })
+    await dialog.getByLabel('Evidence type').selectOption('FILE')
+    await dialog.getByLabel('Evidence files').setInputFiles(history ?? '')
+    await dialog.getByRole('button', { name: 'Preserve evidence' }).click()
+    await expect(dialog).toBeHidden()
+    await workflow.getByRole('button', { name: 'Import evidence' }).click()
+    dialog = workflow.getByRole('dialog', { name: 'Import evidence' })
+    await dialog.getByLabel('Evidence type').selectOption('FILE')
+    await dialog.getByLabel('Evidence files').setInputFiles({
+      name: 'observations.txt', mimeType: 'text/plain', buffer: Buffer.from('Search the cobalt-needle fixture.'),
+    })
+    await dialog.getByRole('button', { name: 'Preserve evidence' }).click()
+    await expect(dialog).toBeHidden()
+    await workflow.goto(`${route}/files`)
+    for (const file of ['History', 'observations.txt']) {
+      await workflow.getByRole('combobox', { name: 'Evidence', exact: true }).selectOption({ label: file === 'History' ? 'EV-1 · History' : 'EV-2 · observations.txt' })
+      await workflow.getByRole('button', { name: 'Start filesystem analysis' }).click()
+      await expect(workflow.getByRole('heading', { name: 'Indexed evidence · Completed' })).toBeVisible({ timeout: 25000 })
+    }
+    await workflow.goto(`${route}/artifacts`)
+    await workflow.getByRole('combobox', { name: 'Evidence', exact: true }).selectOption({ label: 'History' })
+    await workflow.getByRole('button', { name: 'Extract artifacts' }).click()
+    const visit = workflow.getByRole('row').filter({ hasText: 'Browser visit' }).first()
+    await expect(visit).toBeVisible({ timeout: 25000 })
+    await visit.getByRole('button').click()
+    await expect(workflow.getByRole('link', { name: 'Inspect source file' })).toBeVisible()
+    await expect(visit.getByRole('link')).toHaveCount(0)
+    if (screens) await workflow.screenshot({ path: path.join(screens, 'artifacts.png') })
+    await workflow.goto(`${route}/search`)
+    await workflow.getByRole('combobox', { name: 'Evidence', exact: true }).selectOption({ label: 'observations.txt' })
+    await workflow.getByLabel('Content query').fill('cobalt-needle')
+    await workflow.getByRole('button', { name: 'Start content search' }).click()
+    const match = workflow.getByRole('button', { name: 'cobalt-needle', exact: true })
+    await expect(match).toBeVisible({ timeout: 25000 })
+    await match.click()
+    await expect(workflow.getByText('Search the cobalt-needle fixture.', { exact: true })).toBeVisible()
+    if (screens) await workflow.screenshot({ path: path.join(screens, 'search.png') })
+    await workflow.goto(`${route}/timeline`)
+    await workflow.getByLabel('Source category').selectOption('BROWSER')
+    await workflow.getByRole('button', { name: 'Apply timeline filters' }).click()
+    await expect(workflow.getByRole('row').filter({ hasText: /Browser visit/ })).toBeVisible({ timeout: 15000 })
+    await expect(workflow.getByRole('link', { name: 'Inspect artifact' }).first()).toBeVisible()
+    if (screens) await workflow.screenshot({ path: path.join(screens, 'timeline.png') })
+    await workflow.getByLabel('Timeline view').selectOption('INVESTIGATION')
+    await workflow.getByRole('button', { name: 'Apply timeline filters' }).click()
+    await workflow.getByRole('button', { name: 'Inspect analysis job' }).first().click()
+    await expect(workflow.getByRole('heading', { name: 'Analysis job', exact: true })).toBeVisible()
+  } finally {
+    await investigator.context.close()
+  }
+})

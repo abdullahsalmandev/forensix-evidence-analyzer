@@ -17,8 +17,21 @@
    [validated fixture matrix](FORENSIC_ENGINE.md#verified-compatibility).
 8. **Recovery & Threat Detection implemented.** Metadata recovery, FAT32 free-space carving,
    signatures, known hashes, YARA, and authorized derivative exports.
-9. **Digital Investigation.** Browser history, Windows registry, EXIF, and keyword
-   and regex search.
+9. **Digital Investigation implemented.** Browser, registry, and EXIF artifacts, bounded
+   keyword and regex scans, indexed lookup, and a unified timeline.
 10. **Findings & Reporting.** Unified timeline, findings, and reproducible HTML/PDF reports.
 11. **Finalization.** Known-ground-truth testing, isolation and failure testing, tooling
    comparison, and documented capability limits.
+
+## Validation gaps for finalization
+
+- Validate larger intake near the 8 GiB limit and run browser checks beyond Chromium.
+- Expand filesystem fixtures for GPT, populated exFAT, and other native reader layouts.
+- Verify resident-file recovery and partial reads from genuinely damaged images.
+- Validate carving beyond FAT32 free extents and full E01/RAW combinations for each
+  supported layout. Keep fragmented reconstruction outside proven coverage.
+- Validate production NSRL-derived CSV samples independently of published test vectors.
+- Broaden Chrome and Firefox schema fixtures, registry hives from real OS versions,
+  EXIF camera and TIFF coverage, and performance tests on large timelines.
+  WAL, rollback journals, registry transaction logs and semantic document extraction
+  remain outside the implemented reader contract.

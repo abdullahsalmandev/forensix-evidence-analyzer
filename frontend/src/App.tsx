@@ -18,6 +18,8 @@ import { DashboardPage } from './pages/DashboardPage'
 import { DetectionSetsPage } from './pages/DetectionSetsPage'
 import { ExaminationPage } from './pages/ExaminationPage'
 import { modes, type Mode } from './features/examination/client'
+import { InvestigationPage } from './pages/InvestigationPage'
+import { TimelinePage } from './pages/TimelinePage'
 import { FileExplorerPage } from './pages/FileExplorerPage'
 import { LoginPage } from './pages/LoginPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -44,10 +46,13 @@ export default function App() {
                     <Route path="evidence" element={<EvidencePage />} />
                     <Route path="custody" element={<CustodyPage />} />
                     <Route path="files" element={<FileExplorerPage />} />
+                    <Route path="artifacts" element={<InvestigationPage mode="artifacts" />} />
+                    <Route path="search" element={<InvestigationPage mode="search" />} />
+                    <Route path="timeline" element={<TimelinePage />} />
                     {(Object.keys(modes) as Mode[]).map((mode) => (
                       <Route key={mode} path={mode} element={<ExaminationPage mode={mode} />} />
                     ))}
-                    {modules.filter(({ path }) => !['evidence', 'custody', 'files'].includes(path) && !(path in modes)).map((module) => (
+                    {modules.filter(({ path }) => !['evidence', 'custody', 'files', 'artifacts', 'search', 'timeline'].includes(path) && !(path in modes)).map((module) => (
                       <Route key={module.path} path={module.path} element={<ModulePage module={module} />} />
                     ))}
                   </Route>

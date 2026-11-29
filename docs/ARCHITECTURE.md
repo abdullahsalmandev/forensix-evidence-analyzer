@@ -85,3 +85,7 @@ and serves bounded preview prefixes without opening native parsers in an HTTP re
 Recovery and detection add analyzers to the same persistent worker execution path.
 Derived bytes remain on separate storage. Immutable detection inputs and result
 metadata live in PostgreSQL. [Recovery](RECOVERY.md) · [Detection](DETECTION.md)
+
+Artifact extraction and bounded content search share the existing leased job processor.
+Indexed lookups and the unified timeline run as authorized, paginated database queries.
+[Artifacts](ARTIFACTS.md) · [Search](SEARCH.md) · [Timeline](TIMELINE.md)

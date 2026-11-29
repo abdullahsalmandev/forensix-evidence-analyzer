@@ -63,6 +63,7 @@ preferences persist locally. The Evidence and Chain of Custody workspaces suppor
 uploads, baseline re-verification, case custody checks, and signed checkpoint export.
 The worker runs persistent filesystem analysis jobs. File Explorer provides partition and
 filesystem browsing, metadata and bounded previews. Recovery and detection cover deleted files,
-FAT32 carving, file signatures, known hashes, and YARA. Artifact extraction and reporting are planned.
+FAT32 carving, file signatures, known hashes, and YARA. Artifacts, indexed lookup, text
+search, and timeline views support digital investigation. Findings and reporting are planned.
 [Evidence](docs/EVIDENCE.md) · [Custody](docs/CUSTODY.md) · [Forensic engine](docs/FORENSIC_ENGINE.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [Security](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md)

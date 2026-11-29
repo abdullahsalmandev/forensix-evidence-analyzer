@@ -115,3 +115,10 @@ leases, authorization, read-only readers and integrity observations. Examination
 jobs reference a published filesystem index. Job attempts keep separate result
 provenance and only the final publishable attempt is exposed. See [Recovery](RECOVERY.md)
 and [Detection](DETECTION.md) for allocation, scanning and export limits.
+
+## Investigation analyzers
+
+Artifact extraction and content search reuse the worker integrity gate and the
+analysis lease. Published records retain case, evidence, job and attempt.
+Cheap indexed lookup and the timeline are authorized database projections.
+[Artifacts](ARTIFACTS.md) · [Search](SEARCH.md) · [Timeline](TIMELINE.md)

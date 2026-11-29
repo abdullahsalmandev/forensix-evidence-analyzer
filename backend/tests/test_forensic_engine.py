@@ -277,3 +277,40 @@ def test_closed_case_cancels_queued_work(clients, worker_engine, tmp_path):
     path = f"{route}/analysis/jobs/{view['id']}"
     assert get(reviewer, path).json()["error"] == "NO_LONGER_ELIGIBLE"
     assert mutate(inv, f"{route}/analysis/evidence/{item['id']}", {}).status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("filename", "filesystem", "offset", "partition_table"),
+    [
+        ("silent-transfer-gpt.raw", "FAT32", 1048576, "16"),
+        ("silent-transfer-exfat.raw", "EXFAT", 0, None),
+    ],
+)
+def test_populated_demo_volumes(
+    clients, worker_engine, tmp_path, filename, filesystem, offset, partition_table
+):
+    import json
+
+    fixture = os.getenv("FORENSIX_DEMO_FIXTURES")
+    if not fixture:
+        pytest.skip("Generate the demo fixture set with --exfat")
+    folder = Path(fixture)
+    truth = json.loads((folder / "ground-truth.json").read_text())
+    raw = (folder / filename).read_bytes()
+    inv = clients()
+    route = f"/cases/{create(inv).json()['id']}"
+    item, job = submit(inv, route, "RAW", [(filename, raw)])
+    assert item["sha256"] == truth["images"][filename]["sha256"]
+    assert run_one(worker_engine, tmp_path) == (job["id"], "COMPLETED")
+    scope = f"{route}/analysis/jobs/{job['id']}"
+    volume = next(
+        row for row in get(inv, scope + "/volumes").json() if row["filesystem"] == filesystem
+    )
+    assert volume["offset"] == offset and volume["partition_table"] == partition_table
+    entries = f"{scope}/volumes/{volume['id']}/files"
+    row = next(row for row in get(inv, entries).json()["items"] if row["name"] == "MARKER.TXT")
+    assert row["allocation"] == "ALLOCATED"
+    preview = mutate(inv, f"{entries}/{row['id']}/preview", {"mode": "text"}).json()
+    assert (
+        sha256(preview["content"].encode()).hexdigest() == truth["fixtures"]["MARKER.TXT"]["sha256"]
+    )

@@ -146,6 +146,14 @@ class Page[T](BaseModel):
     page_size: int
 
 
+class WorkflowJob(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    case_id: UUID
+    kind: str
+    state: str
+    created_at: datetime
+
+
 class WorkflowSummary(BaseModel):
     findings: int
     findings_by_status: dict[str, int]
@@ -154,6 +162,9 @@ class WorkflowSummary(BaseModel):
     integrity_warnings: int
     evidence: int
     jobs: int
+    jobs_by_status: dict[str, int]
+    recent_jobs: list[WorkflowJob]
+    checkpoints: int
 
 
 class DashboardSummary(BaseModel):

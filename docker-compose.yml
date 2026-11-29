@@ -77,6 +77,8 @@ services:
     cpus: 1.0
     mem_limit: 512m
     pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=40m,mode=1777
     volumes:
       - preserved:/storage/preserved:ro
       - derived:/storage/derived

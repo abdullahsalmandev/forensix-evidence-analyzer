@@ -1,6 +1,6 @@
 import { Activity, ArrowRight, Database, FolderOpen } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { WorkflowMetrics } from '../features/reporting/WorkflowMetrics'
+import { RecentWorkflow, WorkflowMetrics } from '../features/reporting/WorkflowMetrics'
 import { SystemStatus } from '../components/shared/SystemStatus'
 import { buttonClasses } from '../components/ui/controls'
 import { EmptyState, PageHeader, Panel, SectionHeader } from '../components/ui/display'
@@ -37,6 +37,7 @@ export function DashboardPage() {
           {dashboard.data?.workflow && <WorkflowMetrics data={dashboard.data.workflow} />}
         </ul>
       </section>
+      {dashboard.data?.workflow && <div className="mb-4"><RecentWorkflow data={dashboard.data.workflow} /></div>}
       <div className="grid items-start gap-4 xl:grid-cols-[1.55fr_1fr]">
         <Panel aria-labelledby="investigation-workspace" className="min-w-0">
           <SectionHeader id="investigation-workspace" title="Investigation workspace" icon={FolderOpen} />

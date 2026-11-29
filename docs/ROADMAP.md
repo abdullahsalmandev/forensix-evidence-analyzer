@@ -21,13 +21,13 @@
    keyword and regex scans, indexed lookup, and a unified timeline.
 10. **Findings & Reporting implemented.** Attributed findings and reviews, linked sources,
     and versioned HTML/PDF reports with evidence and custody verification.
-11. **Finalization.** Known-ground-truth testing, isolation and failure testing, tooling
-   comparison, and documented capability limits.
+11. **Academic release preparation.** Operation Silent Transfer, GPT and populated exFAT
+    validation, publication guards, workspace improvements, and a manual release checklist.
 
 ## Validation gaps for finalization
 
 - Validate larger intake near the 8 GiB limit and run browser checks beyond Chromium.
-- Expand filesystem fixtures for GPT, populated exFAT, and other native reader layouts.
+- Expand beyond the tested single GPT FAT32 partition and one populated exFAT layout.
 - Verify resident-file recovery and partial reads from genuinely damaged images.
 - Validate carving beyond FAT32 free extents and full E01/RAW combinations for each
   supported layout. Keep fragmented reconstruction outside proven coverage.
@@ -39,3 +39,5 @@
 - Stress-test report rendering near the snapshot, custody and page limits, including
   multilingual typography and alternate Linux fonts. Exercise worker restarts and storage
   exhaustion during publication and export, and extend browser tests across supported clients.
+
+See the [validation record](VALIDATION.md) and [release checklist](FINALIZATION.md).

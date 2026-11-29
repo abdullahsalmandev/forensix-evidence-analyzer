@@ -40,9 +40,9 @@ describe('system API client', () => {
 describe('system information', () => {
   it('reads and validates the application identity', async (t) => {
     const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({
-      name: 'ForensiX', version: '0.1.0',
+      name: 'ForensiX', version: '1.0.0',
     }))
-    assert.deepEqual(await getSystemInfo(), { name: 'ForensiX', version: '0.1.0' })
+    assert.deepEqual(await getSystemInfo(), { name: 'ForensiX', version: '1.0.0' })
     assert.equal(fetch.mock.calls[0].arguments[0], '/api/v1/system/info')
   })
 

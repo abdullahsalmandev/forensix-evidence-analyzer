@@ -104,3 +104,11 @@ rechecks evidence and the covered custody fingerprint and publishes both formats
 snapshot. This preserves the four-service deployment and keeps credentials and custody signing
 keys out of the worker. Analysis and report generation share the existing active evidence
 constraint for the job's first in-scope item.
+
+## Final report publication guard
+
+Repeat final-mode source measurement after rendering to reduce the interval between
+evidence verification and publication. This adds a second sequential source read for
+final reports and preserves the bounded streaming reader. Diagnostic versions continue
+to publish their recorded measurement warnings. Keep renderer scratch bounded at 40 MiB
+in the worker container to accommodate the capped request and both bounded artifacts.

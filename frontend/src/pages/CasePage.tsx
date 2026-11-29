@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { BriefcaseBusiness } from 'lucide-react'
 import { Button, Textarea } from '../components/ui/controls'
 import { Badge, ErrorState, Metadata, PageHeader, Panel, Skeleton, Table } from '../components/ui/display'
@@ -86,6 +87,15 @@ function Overview({ entry }: { entry: CaseDetail }) {
   ]
   if (entry.closed_at) rows.push({ label: 'Closed', value: <DateValue value={entry.closed_at} /> })
   if (entry.archived_at) rows.push({ label: 'Archived', value: <DateValue value={entry.archived_at} /> })
+  const totals = workflow.data
+  const nextStep = !totals ? null
+    : totals.integrity_warnings ? { path: 'evidence', label: 'Review evidence integrity warnings' }
+    : entry.status === 'CLOSED' || entry.status === 'ARCHIVED' ? null
+    : !totals.evidence ? { path: 'evidence', label: 'Open evidence intake' }
+    : !totals.jobs ? { path: 'files', label: 'Open File Explorer to index evidence' }
+    : totals.findings_by_status.UNDER_REVIEW ? { path: 'findings', label: 'Open findings awaiting review' }
+    : !totals.checkpoints ? { path: 'custody', label: 'Review custody and checkpoint coverage' }
+    : !totals.reports ? { path: 'reports', label: 'Open the report workspace' } : null
   const needsReason = Boolean(action?.status && (
     action.status === 'CLOSED' || action.status === 'ARCHIVED' ||
     action.snapshot.status === 'CLOSED' || action.snapshot.status === 'UNDER_REVIEW'
@@ -120,6 +130,7 @@ function Overview({ entry }: { entry: CaseDetail }) {
       {workflow.data && <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         <WorkflowMetrics data={workflow.data} caseId={entry.id} />
       </ul>}
+      {nextStep && <Link className="text-sm text-accent underline" to={`${base}/${nextStep.path}`}>{nextStep.label}</Link>}
     </section>}
     {action && <FormDialog title={action.status ? transitionLabel(action.snapshot, action.status) : 'Edit case'}
       submitLabel={action.status ? 'Confirm transition' : 'Save case'} pending={mutation.isPending}

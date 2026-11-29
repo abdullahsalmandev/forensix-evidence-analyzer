@@ -87,7 +87,7 @@ require the existing signed CSRF header.
 | POST | `/jobs/{id}/volumes/{volume_id}/files/{file_id}/preview` | Bounded hex, text or binary |
 
 The dashboard summary counts authorized jobs by state. The analyzer registry and
-validated reader context are the extension points for future analysis. Artifact extraction and reports remain later milestones.
+validated reader context are shared by artifact extraction, search, recovery, detection and reports.
 
 ## Verified compatibility
 
@@ -99,14 +99,15 @@ non-root Docker worker. This matrix describes the fixtures exercised.
 | RAW ext4, whole medium and MBR partition | Known inode and file content, deleted directory entry identification, MBR offset 1,048,576 bytes |
 | RAW NTFS | Recognized filesystem and previewed known file contents |
 | RAW FAT32 | Recognized filesystem and previewed known file contents |
-| RAW exFAT | Recognized and indexed an empty exFAT volume, including its metadata entries |
+| RAW exFAT | Recognized an empty volume and previewed a known file on the populated Operation Silent Transfer fixture |
+| RAW GPT FAT32 | Verified partition byte offset, known allocated content and demonstration free-space carving |
 | Single EnCase 6 E01 | Verified decoded baseline and indexed FAT16 at byte offset 1,048,576 |
 | Generated two-segment EnCase 6 E01 | Matched the decoded SHA-256 against the source RAW image, indexed ext4, and previewed the known file |
 | Four-segment EnCase 6 reference E01 | Verified the published decoded baseline and reported a partial index for unrecognized content |
 | Logical collection and individual file | Manifest-derived directory tree, source component reference, and bounded hex and text previews |
 
-GPT layouts and populated exFAT content were outside the validation matrix. Results reflect the files
-and directory entries exposed by Sleuth Kit for the tested configuration.
+GPT and populated exFAT coverage applies to the individual test configurations above. Results reflect
+the files and directory entries exposed by Sleuth Kit. [Release validation](VALIDATION.md)
 
 ## Examination analyzers
 

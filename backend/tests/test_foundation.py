@@ -35,7 +35,7 @@ def test_health(client):
     assert response.json() == {
         "status": "healthy",
         "service": "forensix-api",
-        "version": "0.1.0",
+        "version": "1.0.0",
     }
     assert UUID(response.headers["X-Request-ID"]).version == 4
     assert response.headers["Cache-Control"] == "no-store"
@@ -43,7 +43,7 @@ def test_health(client):
 
 def test_system_info(client):
     response = client.get("/api/v1/system/info")
-    assert response.json() == {"name": "ForensiX", "version": "0.1.0"}
+    assert response.json() == {"name": "ForensiX", "version": "1.0.0"}
     assert response.status_code == 200
 
 

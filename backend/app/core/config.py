@@ -8,7 +8,7 @@ from sqlalchemy import URL
 
 from app.db.names import API_ROLE, MIGRATOR_ROLE, WORKER_ROLE
 
-VERSION = "0.1.0"
+VERSION = "1.0.0"
 APPLICATION = "ForensiX"
 ROOT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 

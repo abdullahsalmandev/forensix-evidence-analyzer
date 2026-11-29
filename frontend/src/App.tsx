@@ -1,3 +1,4 @@
+import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { PreferencesProvider } from './components/shared/PreferencesProvider'
 import { ToastProvider } from './components/shared/ToastProvider'
@@ -8,24 +9,25 @@ import { CaseContextLayout } from './features/cases/CaseContextLayout'
 import { CaseWorkspaceLayout } from './layouts/CaseWorkspaceLayout'
 import { casePath, globalRoutes } from './navigation/routes'
 import { AccountPage, ChangePasswordPage } from './pages/AccountPage'
-import { AdministrationPage } from './pages/AdministrationPage'
 import { NotFoundPage } from './pages/AvailabilityPages'
-import { CustodyPage } from "./pages/CustodyPage"
-import { EvidencePage } from "./pages/EvidencePage"
-import { CasePage } from './pages/CasePage'
-import { CasesPage } from './pages/CasesPage'
 import { DashboardPage } from './pages/DashboardPage'
-import { DetectionSetsPage } from './pages/DetectionSetsPage'
-import { ExaminationPage } from './pages/ExaminationPage'
 import { modes, type Mode } from './features/examination/client'
-import { InvestigationPage } from './pages/InvestigationPage'
-import { TimelinePage } from './pages/TimelinePage'
-import { FileExplorerPage } from './pages/FileExplorerPage'
-import { FindingsPage } from './pages/FindingsPage'
-import { ReportsPage } from './pages/ReportsPage'
 import { LoginPage } from './pages/LoginPage'
-import { SettingsPage } from './pages/SettingsPage'
-import { SystemHealthPage } from './pages/SystemHealthPage'
+
+const AdministrationPage = lazy(() => import('./pages/AdministrationPage').then((module) => ({ default: module.AdministrationPage })))
+const CustodyPage = lazy(() => import('./pages/CustodyPage').then((module) => ({ default: module.CustodyPage })))
+const EvidencePage = lazy(() => import('./pages/EvidencePage').then((module) => ({ default: module.EvidencePage })))
+const CasePage = lazy(() => import('./pages/CasePage').then((module) => ({ default: module.CasePage })))
+const CasesPage = lazy(() => import('./pages/CasesPage').then((module) => ({ default: module.CasesPage })))
+const DetectionSetsPage = lazy(() => import('./pages/DetectionSetsPage').then((module) => ({ default: module.DetectionSetsPage })))
+const ExaminationPage = lazy(() => import('./pages/ExaminationPage').then((module) => ({ default: module.ExaminationPage })))
+const InvestigationPage = lazy(() => import('./pages/InvestigationPage').then((module) => ({ default: module.InvestigationPage })))
+const TimelinePage = lazy(() => import('./pages/TimelinePage').then((module) => ({ default: module.TimelinePage })))
+const FileExplorerPage = lazy(() => import('./pages/FileExplorerPage').then((module) => ({ default: module.FileExplorerPage })))
+const FindingsPage = lazy(() => import('./pages/FindingsPage').then((module) => ({ default: module.FindingsPage })))
+const ReportsPage = lazy(() => import('./pages/ReportsPage').then((module) => ({ default: module.ReportsPage })))
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage })))
+const SystemHealthPage = lazy(() => import('./pages/SystemHealthPage').then((module) => ({ default: module.SystemHealthPage })))
 
 export default function App() {
   return (

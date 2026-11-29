@@ -32,6 +32,8 @@ export type Page<T> = { items: T[]; total: number; page: number; page_size: numb
 export type WorkflowSummary = {
   findings: number; findings_by_status: Record<string, number>; findings_by_severity: Record<string, number>
   reports: number; integrity_warnings: number; evidence: number; jobs: number
+  jobs_by_status: Record<string, number>; checkpoints: number
+  recent_jobs: { case_id: string; kind: string; state: string; created_at: string }[]
 }
 export type Dashboard = { total: number; counts: Record<CaseStatus, number>; recent: CaseSummary[]; evidence_count: number; evidence_size: number; analysis_counts: Record<string, number>; workflow: WorkflowSummary | null }
 

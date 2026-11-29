@@ -98,3 +98,14 @@ case version and capture the requested excerpts and custody prefix inside one tr
 The existing worker measures preserved evidence and uses a bounded subprocess to render
 both artifacts from the same report snapshot. No new service or storage volume is required.
 See [Findings](FINDINGS.md) and [Reporting](REPORTING.md).
+
+## Local deployment diagram
+
+[Interactive ForensiX architecture](architecture.html)
+
+The browser enters through the React and Nginx frontend. Nginx routes same-origin
+API requests to FastAPI. The API controls case access and custody signing. The Python
+worker leases jobs from PostgreSQL, reads the preserved volume read-only, and writes
+derived bytes and reports to a separate volume. PostgreSQL and the worker communicate
+on the internal data network. The API verifies and serves derivative attachments with
+case authorization.

@@ -337,3 +337,10 @@ the reporting spec indexes a known fixture, submits and confirms an attributed f
 creates a signed checkpoint, generates both formats and verifies the stored artifacts.
 `FORENSIX_CASE_SCREENSHOTS` optionally retains the synthetic exports. Use `pdfinfo`,
 `pdftotext -layout`, and `pdftoppm` to verify page count, report text and page layout.
+
+## Release validation
+
+Run Ruff for backend and fixture code, the PostgreSQL tests with the required fixture
+environment, and the frontend lint, typecheck, unit, production build and browser scripts.
+Use a disposable database with a `*_test` name. Run the generated scenario against its own
+Compose project. See the [release validation record](VALIDATION.md) and [demonstration guide](DEMO_GUIDE.md).

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import os
 import subprocess
 import sys
@@ -7,10 +9,11 @@ from pathlib import Path
 from shutil import rmtree
 from tempfile import TemporaryDirectory
 from time import monotonic
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from app.forensic.examination.storage import attempt_path, write_output
-from app.forensic.intake.storage import InvalidIntake, directory
+from app.forensic.intake.storage import Digests, InvalidIntake, directory
 from app.forensic.integrity.canonical import canonical
 from app.forensic.readers.preserved import Unsupported, decoded_integrity, open_reader
 from app.repositories.analysis import case_gate, eligible, event, evidence_source
@@ -19,6 +22,9 @@ from app.repositories.reports import current_prefix, measure, publish, report_in
 from app.services.authentication import now_utc
 from app.services.evidence import compare, expected_parts
 from app.services.reports import MAX_OUTPUT, json_digest, output_id
+
+if TYPE_CHECKING:
+    from app.workers.analysis import Execution
 
 
 def render(snapshot: dict, check: Callable[[], None]) -> tuple[bytes, bytes]:
@@ -56,7 +62,57 @@ def render(snapshot: dict, check: Callable[[], None]) -> tuple[bytes, bytes]:
         return html, pdf
 
 
-def generate(run, root: Path, derived: Path | None) -> None:
+def verify_source(
+    run: Execution, root: Path, baseline: dict
+) -> tuple[UUID, str, str, Digests | None]:
+    db, job = run.db, run.job
+    run.invalidate_check()
+    run.check()
+    identity = UUID(baseline["id"])
+    evidence = evidence_source(db, job.case_id, identity)
+    parts = expected_parts(db, evidence)
+    db.commit()
+    observed = None
+    if (evidence.md5, evidence.sha256, evidence.media_md5, evidence.media_sha256) != (
+        baseline["md5"],
+        baseline["sha256"],
+        baseline["media_md5"],
+        baseline["media_sha256"],
+    ):
+        raise Unsupported("REPORT_BASELINE_CHANGED")
+    outcome = "FAILED" if evidence.integrity == "FAILED" else "UNAVAILABLE"
+    media_outcome = "NOT_APPLICABLE"
+    if evidence.kind == "E01":
+        media_outcome = "UNAVAILABLE" if evidence.media_sha256 else "NO_ACQUISITION_MEDIA_BASELINE"
+    if evidence.preservation == "PRESERVED" and evidence.integrity != "FAILED":
+        try:
+            folder = directory(root, evidence.storage_id)
+            outcome, _, observed = compare(
+                evidence,
+                parts,
+                folder,
+                check=run.check,
+            )
+            if evidence.media_md5 and evidence.media_sha256:
+                media_outcome = "UNAVAILABLE"
+                if outcome == "VERIFIED":
+                    with open_reader(folder, evidence.kind, parts) as reader:
+                        media_outcome = (
+                            "VERIFIED"
+                            if decoded_integrity(
+                                reader, evidence.media_md5, evidence.media_sha256, run.check
+                            )
+                            else "FAILED"
+                        )
+                    outcome = media_outcome
+        except InvalidIntake:
+            outcome = "FAILED"
+        except (OSError, Unsupported):
+            outcome = "UNAVAILABLE"
+    return identity, outcome, media_outcome, observed
+
+
+def generate(run: Execution, root: Path, derived: Path | None) -> None:
     db, job = run.db, run.job
     if derived is None:
         raise Unsupported("DERIVED_STORAGE_UNAVAILABLE")
@@ -74,51 +130,7 @@ def generate(run, root: Path, derived: Path | None) -> None:
         raise Unsupported("REPORT_CUSTODY_UNVERIFIED")
     observations = []
     for baseline in snapshot["evidence"]:
-        run.invalidate_check()
-        run.check()
-        identity = UUID(baseline["id"])
-        evidence = evidence_source(db, job.case_id, identity)
-        parts = expected_parts(db, evidence)
-        db.commit()
-        observed = None
-        if (evidence.md5, evidence.sha256, evidence.media_md5, evidence.media_sha256) != (
-            baseline["md5"],
-            baseline["sha256"],
-            baseline["media_md5"],
-            baseline["media_sha256"],
-        ):
-            raise Unsupported("REPORT_BASELINE_CHANGED")
-        outcome = "FAILED" if evidence.integrity == "FAILED" else "UNAVAILABLE"
-        media_outcome = "NOT_APPLICABLE"
-        if evidence.kind == "E01":
-            media_outcome = (
-                "UNAVAILABLE" if evidence.media_sha256 else "NO_ACQUISITION_MEDIA_BASELINE"
-            )
-        if evidence.preservation == "PRESERVED" and evidence.integrity != "FAILED":
-            try:
-                folder = directory(root, evidence.storage_id)
-                outcome, _, observed = compare(
-                    evidence,
-                    parts,
-                    folder,
-                    check=run.check,
-                )
-                if evidence.media_md5 and evidence.media_sha256:
-                    media_outcome = "UNAVAILABLE"
-                    if outcome == "VERIFIED":
-                        with open_reader(folder, evidence.kind, parts) as reader:
-                            media_outcome = (
-                                "VERIFIED"
-                                if decoded_integrity(
-                                    reader, evidence.media_md5, evidence.media_sha256, run.check
-                                )
-                                else "FAILED"
-                            )
-                        outcome = media_outcome
-            except InvalidIntake:
-                outcome = "FAILED"
-            except (OSError, Unsupported):
-                outcome = "UNAVAILABLE"
+        identity, outcome, media_outcome, observed = verify_source(run, root, baseline)
         case_gate(db)
         result = measure(
             db,
@@ -151,8 +163,29 @@ def generate(run, root: Path, derived: Path | None) -> None:
         "warnings": warnings,
     }
     html, pdf = render(snapshot, run.check)
-    for format_, data in (("html", html), ("pdf", pdf)):
-        write_output(derived, job.id, job.attempts, output_id(report.id, format_), data)
+    if verified:
+        for baseline in snapshot["evidence"]:
+            identity, outcome, _, observed = verify_source(run, root, baseline)
+            if outcome != "VERIFIED":
+                case_gate(db)
+                measure(
+                    db,
+                    job,
+                    identity,
+                    outcome,
+                    observed.md5 if observed else None,
+                    observed.sha256 if observed else None,
+                )
+                db.commit()
+                raise Unsupported("REPORT_EVIDENCE_UNVERIFIED")
+    try:
+        for format_, data in (("html", html), ("pdf", pdf)):
+            write_output(derived, job.id, job.attempts, output_id(report.id, format_), data)
+    except OSError:
+        folder = attempt_path(derived, job.id, job.attempts)
+        if folder.is_dir():
+            rmtree(folder, ignore_errors=True)
+        raise Unsupported("REPORT_STORAGE_UNAVAILABLE") from None
     run.invalidate_check()
     run.check()
     case_gate(db)

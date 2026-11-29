@@ -337,3 +337,19 @@ Expect `0008_findings_reporting (head)` and no new schema upgrade operations. Re
 existing signing key volume. Downgrade to `0007_digital_investigation` is supported on an
 installation with empty findings and report tables. Once history exists, the migration
 refuses downgrade. Use a coordinated backup restore for rollback.
+
+## Release 1.0 with existing volumes
+
+A Milestone 10 deployment already uses schema revision `0008_findings_reporting`.
+From the repository root, keep the existing Compose project and environment and run
+the [existing-volume upgrade commands](#milestone-10-upgrade). Reuse the signing key.
+For older databases, complete any applicable historical provisioning steps first.
+
+For a consistent offline backup, stop frontend, backend and worker, then use
+`pg_dump -Fc` via the existing database service under an authorized operator role.
+Back up the preserved, derived and custody key volumes while those processes are
+stopped. Keep the database dump and volume archives together with their checksums,
+original PostgreSQL role configuration and access controls. Retain a trusted copy of
+the checkpoint public key separately. Restore to a disposable project first and
+verify authorized evidence hashes, signed checkpoints and report exports before
+using a restored deployment.

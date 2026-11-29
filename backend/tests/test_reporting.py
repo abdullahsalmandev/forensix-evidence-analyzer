@@ -258,3 +258,59 @@ def test_pdf_renderer_blocks_file_and_network_resources(tmp_path, caplog):
     assert len(blocked) == 2
     assert any(stylesheet.as_uri() in message for message in blocked)
     assert any("https://forensix.invalid/remote.css" in message for message in blocked)
+
+
+@pytest.mark.parametrize(
+    ("fault", "expected_error"),
+    [
+        ("changed_evidence", "REPORT_EVIDENCE_UNVERIFIED"),
+        ("storage_full", "REPORT_STORAGE_UNAVAILABLE"),
+    ],
+)
+def test_report_publication_failures_leave_no_download(
+    clients, database, worker_engine, tmp_path, monkeypatch, fault, expected_error
+):
+    pytest.importorskip("weasyprint")
+    from errno import ENOSPC
+
+    from app.workers import reports
+
+    owner, _ = database
+    investigator = clients()
+    base = f"/cases/{create(investigator).json()['id']}"
+    evidence = fixtures.upload(investigator, base, "FILE", [("a.txt", b"abc")]).json()["id"]
+    assert mutate(investigator, f"{base}/custody/checkpoints").status_code == 201
+    if fault == "changed_evidence":
+        with owner.begin() as db:
+            identity = db.scalar(
+                text("SELECT storage_id FROM forensix.evidence WHERE id=:id"), {"id": evidence}
+            )
+        preserved = tmp_path / identity.hex / "0000"
+        render = reports.render
+
+        def mutate_after_render(*args):
+            outputs = render(*args)
+            preserved.chmod(0o600)
+            preserved.write_bytes(b"xyz")
+            return outputs
+
+        monkeypatch.setattr(reports, "render", mutate_after_render)
+    else:
+        write_output = reports.write_output
+        writes = 0
+
+        def exhaust_on_second_write(*args):
+            nonlocal writes
+            writes += 1
+            if writes == 2:
+                raise OSError(ENOSPC, "Synthetic space exhaustion")
+            write_output(*args)
+
+        monkeypatch.setattr(reports, "write_output", exhaust_on_second_write)
+    report = mutate(investigator, f"{base}/reports", payload("Interrupted publication")).json()
+    assert run_one(worker_engine, tmp_path) == (report["job_id"], "FAILED")
+    path = f"{base}/reports/{report['id']}"
+    saved = get(investigator, path).json()
+    assert not saved["verified"] and saved["warnings"][-1] == expected_error
+    assert mutate(investigator, path + "/download/html").status_code == 409
+    assert not list((tmp_path / "derived").iterdir())

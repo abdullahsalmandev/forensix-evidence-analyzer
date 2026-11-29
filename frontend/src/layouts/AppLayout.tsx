@@ -1,6 +1,6 @@
 import { Folder, PanelLeft } from 'lucide-react'
 import { Link, matchPath, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useEffect, useRef } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import { Sidebar } from '../components/shared/Sidebar'
 import { StatusBar } from '../components/shared/StatusBar'
 import { IconButton } from '../components/ui/controls'
@@ -94,7 +94,9 @@ export function AppLayout() {
         <main id="workspace-content" ref={content} tabIndex={-1}
           className="min-w-0 flex-1 overflow-y-auto focus:outline-none">
           <div className="mx-auto w-full max-w-[89rem] px-3 pt-6 pb-8 sm:px-6 lg:px-8 lg:pt-8 xl:px-10">
-            <Outlet context={health} />
+            <Suspense fallback={<p className="rounded-md border border-line bg-panel p-4 text-sm text-secondary" role="status">Loading workspace…</p>}>
+              <Outlet context={health} />
+            </Suspense>
           </div>
         </main>
       </div>

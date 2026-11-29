@@ -1,7 +1,7 @@
-# ForensiX
+# ForensiX 1.0.0
 
 ForensiX is a local-first digital forensics workbench for authorized investigators.
-The workbench provides a dashboard, case-scoped route structure, display preferences, and live API and PostgreSQL status.
+An academic prototype for preserving evidence, examining supported forensic sources and documenting attributed findings and reports.
 
 ## Start with Docker
 
@@ -18,7 +18,14 @@ docker compose up --build -d --wait
 ```
 
 Create the first Administrator interactively after starting the stack. Open the login page
-after setup. [Authentication setup and Milestone 03 upgrade](docs/AUTHENTICATION.md#setup)
+after setup.
+
+```bash
+docker compose exec backend python -m app.security.init_admin \
+  --username LOCAL_USERNAME --email LOCAL_EMAIL --display-name "Local administrator"
+```
+
+[Authentication setup](docs/AUTHENTICATION.md#setup)
 
 Existing Milestone 01 and 02 volumes use an in-place provisioning and migration procedure.
 [Existing-volume upgrade instructions](docs/DATABASE.md#upgrade-a-milestone-01-or-02-volume)
@@ -70,3 +77,5 @@ versioned HTML and PDF with evidence and custody verification.
 [Security](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md)
 
 [Findings](docs/FINDINGS.md) · [Reporting](docs/REPORTING.md) · [Existing-volume upgrade](docs/DATABASE.md#milestone-10-upgrade)
+
+[Operation Silent Transfer](docs/DEMO_GUIDE.md) · [Validation](docs/VALIDATION.md) · [Capability limits](docs/LIMITATIONS.md) · [Release checklist](docs/FINALIZATION.md) · [Changelog](CHANGELOG.md)

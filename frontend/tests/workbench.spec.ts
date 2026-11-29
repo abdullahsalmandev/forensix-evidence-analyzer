@@ -2,8 +2,8 @@ import path from 'node:path'
 import process from 'node:process'
 import { expect, test, type Page } from '@playwright/test'
 
-const health = { status: 'healthy', service: 'forensix-api', version: '0.1.0' }
-const info = { name: 'ForensiX', version: '0.1.0' }
+const health = { status: 'healthy', service: 'forensix-api', version: '1.0.0' }
+const info = { name: 'ForensiX', version: '1.0.0' }
 
 const profile = {
   id: 'test-administrator', username: 'test_admin', display_name: 'Test administrator',
@@ -227,7 +227,7 @@ test('live deployment integrates real health, information, and readiness respons
   await expect(page.getByRole('region', { name: 'API liveness' }).getByRole('status')).toHaveText('Healthy')
   await expect(page.getByRole('region', { name: 'Database readiness' }).getByRole('status')).toHaveText('Ready')
   await expect(page.getByRole('region', { name: 'Application information' })).toContainText('ForensiX')
-  await expect(page.getByRole('region', { name: 'Application information' })).toContainText('0.1.0')
+  await expect(page.getByRole('region', { name: 'Application information' })).toContainText('1.0.0')
   expect(errors).toEqual([])
 
   const directory = process.env.FORENSIX_SCREENSHOT_DIR

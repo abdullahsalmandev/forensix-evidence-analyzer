@@ -103,3 +103,16 @@ verified publication. The local template escapes all supplied text. A bounded re
 blocks file and network fetching. Reports use the existing read-only API derivative mount,
 with case authorization, CSRF and byte verification on each export. See [Findings](FINDINGS.md)
 and [Reporting](REPORTING.md).
+
+## Release review
+
+The final-report worker repeats evidence measurement after rendering, then checks
+current case eligibility and custody coverage before publishing. A failed derivative
+write prevents the report version from becoming downloadable and removes the incomplete
+output pair where storage remains accessible. The worker's bounded scratch space
+accounts for the snapshot and both formats.
+
+The deployment retains local-only data access, CSRF-protected mutations and role checks.
+The default development API documentation loads Swagger UI assets externally when a user
+opens it. The local OpenAPI JSON and the workbench remain available without those assets.
+The [validation record](VALIDATION.md) covers the exercised controls and advisory checks.

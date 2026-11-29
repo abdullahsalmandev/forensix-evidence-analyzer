@@ -42,6 +42,8 @@ dist/
 !/storage/.gitignore
 /datasets/*
 !/datasets/README.md
+!/datasets/generate_demo.py
+!/datasets/run_demo.py
 evidence/
 recovered/
 reports/

@@ -15,6 +15,8 @@ import { RecordDetail, Records } from '../features/investigation/Records'
 
 type Mode = 'artifacts' | 'search'
 const categories = ['BROWSER', 'REGISTRY', 'EXIF']
+import { AddFinding } from '../features/reporting/AddFinding'
+
 const lookupModes = ['FILENAME', 'PATH', 'EXTENSION', 'METADATA', 'ARTIFACT', 'HASH']
 
 function Lookup({ caseId, evidenceId }: { caseId: string; evidenceId: string }) {
@@ -67,7 +69,7 @@ function Lookup({ caseId, evidenceId }: { caseId: string; evidenceId: string }) 
         row.source === 'ARTIFACT' ? <Link className="text-accent underline"
           to={`/cases/${caseId}/artifacts?record=${row.id}`}>{row.description}</Link> :
           <Link className="text-accent underline" to={`/cases/${caseId}/evidence`}>{row.description}</Link>}
-      <span className="text-secondary"> · {label(row.source)}</span>
+      <span className="text-secondary"> · {label(row.source)}</span> <AddFinding source={row.source} id={row.id} />
     </li>)}</ul>}
     {query.data && <Pagination page={page} pageCount={Math.ceil(query.data.total / 20)} onPageChange={setPage} />}
   </Panel>
@@ -221,12 +223,13 @@ function Workspace({ active, mode }: { active: CaseDetail; mode: Mode }) {
   const detail = useQuery({
     queryKey: caseKey(user?.id, 'investigation-record', active.id, selectedRecord),
     queryFn: ({ signal }) => readCaseData<RecordRow>(`${rootPath(active.id)}/records/${selectedRecord}`, signal),
-    enabled: mode === 'artifacts' && /^[a-f0-9-]{36}$/i.test(selectedRecord),
+    enabled: /^[a-f0-9-]{36}$/i.test(selectedRecord),
   })
   const item = list.data?.items.find((row) => row.id === evidence) ?? (
     evidence === '' && mode === 'search' ? undefined : list.data?.items[0]
   )
   return <div className="grid gap-4">
+    {selectedRecord && detail.isFetching && <p role="status">Loading source record…</p>}
     {detail.data && <RecordDetail row={detail.data} caseId={active.id} dismiss={() => setSearch({})} />}
     {detail.isError && <p role="alert">{evidenceError(detail.error)}</p>}
     <Panel className="grid gap-2 p-4">

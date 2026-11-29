@@ -1,6 +1,6 @@
-import { Activity, ArrowRight, Database, FolderOpen, ListChecks } from 'lucide-react'
+import { Activity, ArrowRight, Database, FolderOpen } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { SummaryCard } from '../components/shared/SummaryCard'
+import { WorkflowMetrics } from '../features/reporting/WorkflowMetrics'
 import { SystemStatus } from '../components/shared/SystemStatus'
 import { buttonClasses } from '../components/ui/controls'
 import { EmptyState, PageHeader, Panel, SectionHeader } from '../components/ui/display'
@@ -9,10 +9,6 @@ import type { SystemHealth } from '../hooks/useSystemHealth'
 import { formatBytes } from '../features/evidence-workspace/client'
 import { useAuth } from '../features/auth/context'
 import { globalRoutes } from '../navigation/routes'
-
-const summaryMetrics = [
-  { label: 'Findings', icon: ListChecks, explanation: 'Findings management pending' },
-]
 
 export function DashboardPage() {
   const health = useOutletContext<SystemHealth>()
@@ -38,7 +34,7 @@ export function DashboardPage() {
               {dashboard.data.analysis_counts.QUEUED} queued · {dashboard.data.analysis_counts.RUNNING} running · {dashboard.data.analysis_counts.COMPLETED} completed · {dashboard.data.analysis_counts.PARTIAL} partial · {dashboard.data.analysis_counts.FAILED} failed
             </p> : <p className="mt-4 text-sm text-secondary">{dashboard.isPending ? 'Loading…' : 'Unavailable'}</p>}
           </li>}
-          {summaryMetrics.map((metric) => <SummaryCard key={metric.label} {...metric} />)}
+          {dashboard.data?.workflow && <WorkflowMetrics data={dashboard.data.workflow} />}
         </ul>
       </section>
       <div className="grid items-start gap-4 xl:grid-cols-[1.55fr_1fr]">

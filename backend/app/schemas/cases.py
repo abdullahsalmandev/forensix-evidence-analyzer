@@ -146,6 +146,16 @@ class Page[T](BaseModel):
     page_size: int
 
 
+class WorkflowSummary(BaseModel):
+    findings: int
+    findings_by_status: dict[str, int]
+    findings_by_severity: dict[str, int]
+    reports: int
+    integrity_warnings: int
+    evidence: int
+    jobs: int
+
+
 class DashboardSummary(BaseModel):
     total: int
     counts: dict[CaseStatus, int]
@@ -153,3 +163,4 @@ class DashboardSummary(BaseModel):
     evidence_count: int
     evidence_size: int
     analysis_counts: dict[str, int]
+    workflow: WorkflowSummary | None = None

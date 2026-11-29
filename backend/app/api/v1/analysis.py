@@ -14,7 +14,7 @@ from app.schemas.analysis import (
     VolumeView,
 )
 from app.schemas.cases import Page
-from app.security.cases import authorized_case
+from app.security.cases import EDITABLE, authorized_case
 from app.security.dependencies import Database, Unrestricted
 from app.services.analysis import (
     cancel,
@@ -78,15 +78,18 @@ def read_job(case_id: UUID, job_id: UUID, db: Database, actor: Reader) -> JobVie
 
 @router.post("/jobs/{job_id}/cancel", dependencies=CSRF)
 def cancel_job(case_id: UUID, job_id: UUID, db: Database, principal: Unrestricted) -> JobView:
-    actor, _ = investigation(db, principal, case_id, write=True)
-    return cancel(db, job_for(db, case_id, job_id), actor)
+    actor, case = investigation(db, principal, case_id, write=True)
+    job = job_for(db, case_id, job_id)
+    if job.kind == "REPORT_GENERATE" and case.status not in EDITABLE:
+        raise HTTPException(409)
+    return cancel(db, job, actor)
 
 
 @router.post("/jobs/{job_id}/retry", dependencies=CSRF, status_code=202)
 def retry_job(case_id: UUID, job_id: UUID, db: Database, principal: Unrestricted) -> JobView:
     actor, _ = investigation(db, principal, case_id, write=True, intake=True)
     job = job_for(db, case_id, job_id)
-    if job.state != "FAILED":
+    if job.state != "FAILED" or job.kind == "REPORT_GENERATE":
         raise HTTPException(409)
     return enqueue(db, case_id, job.evidence_id, actor, job.config, retry=job, kind=job.kind)
 

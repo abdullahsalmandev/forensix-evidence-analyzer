@@ -81,7 +81,7 @@ def event(db: Session, job: AnalysisJob, action: str, result=None, md5=None, sha
     )
 
 
-def source(db: Session, job: AnalysisJob) -> Evidence:
+def evidence_source(db: Session, case_id: UUID, evidence_id: UUID) -> Evidence:
     return db.scalars(
         select(Evidence)
         .options(
@@ -100,6 +100,10 @@ def source(db: Session, job: AnalysisJob) -> Evidence:
                 raiseload=True,
             )
         )
-        .where(Evidence.id == job.evidence_id, Evidence.case_id == job.case_id)
+        .where(Evidence.id == evidence_id, Evidence.case_id == case_id)
         .execution_options(populate_existing=True)
     ).one()
+
+
+def source(db: Session, job: AnalysisJob) -> Evidence:
+    return evidence_source(db, job.case_id, job.evidence_id)

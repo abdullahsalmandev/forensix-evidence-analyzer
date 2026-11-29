@@ -31,6 +31,7 @@ from app.schemas.cases import (
     Person,
     Revision,
     TransitionInput,
+    WorkflowSummary,
 )
 from app.security.browser import require_csrf
 from app.security.cases import (
@@ -57,6 +58,7 @@ from app.services.cases import (
     summary,
     touch,
 )
+from app.services.workflow import workflow_summary
 
 router = APIRouter(prefix="/cases", tags=["Cases"])
 dashboard_router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
@@ -156,6 +158,7 @@ def dashboard(db: Database, actor: Reader) -> DashboardSummary:
             select(AnalysisJob.state, func.count())
             .where(
                 AnalysisJob.case_id.in_(query.with_only_columns(Case.id)),
+                AnalysisJob.kind != "REPORT_GENERATE",
             )
             .group_by(AnalysisJob.state)
         ):
@@ -167,7 +170,16 @@ def dashboard(db: Database, actor: Reader) -> DashboardSummary:
         evidence_count=evidence_count,
         evidence_size=evidence_size,
         analysis_counts=analysis_counts,
+        workflow=workflow_summary(db, query.with_only_columns(Case.id))
+        if actor.role in ASSIGNABLE
+        else None,
     )
+
+
+@router.get("/{case_id}/workflow-summary")
+def case_workflow(case_id: UUID, db: Database, actor: Reader) -> WorkflowSummary:
+    authorized_case(db, actor, case_id, content=True)
+    return workflow_summary(db, select(Case.id).where(Case.id == case_id))
 
 
 @router.get("/eligible-members")

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Clock3 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button, Input, Pagination, Select } from '../components/ui/controls'
 import { Badge, PageHeader, Panel } from '../components/ui/display'
 import type { Job } from '../features/analysis/client'
@@ -13,6 +13,9 @@ import { filePath, rootPath, type TimelineEvent } from '../features/investigatio
 import { usePreferences } from '../hooks/preferences-context'
 import { formatTimestamp } from '../lib/dates'
 
+import { AddFinding } from '../features/reporting/AddFinding'
+import { uuidPattern } from '../features/reporting/client'
+
 type Filters = {
   view: string; category: string | null; evidence_id: string | null; event_type: string | null
   query: string; start: string | null; end: string | null; order: string
@@ -22,7 +25,9 @@ function Timeline({ caseId }: { caseId: string }) {
   const { user } = useAuth()
   const { preferences } = usePreferences()
   const [page, setPage] = useState(1)
-  const [selectedJob, setSelectedJob] = useState('')
+  const [search, setSearch] = useSearchParams()
+  const selectedJob = search.get('job') ?? ''
+  function setSelectedJob(id: string) { setSearch(id ? { job: id } : {}) }
   const [view, setView] = useState('HISTORICAL')
   const [filters, setFilters] = useState<Filters>({
     view, category: null, evidence_id: null, event_type: null, query: '', start: null, end: null, order: 'desc',
@@ -40,7 +45,7 @@ function Timeline({ caseId }: { caseId: string }) {
   const job = useQuery({
     queryKey: caseKey(user?.id, 'timeline-job', caseId, selectedJob),
     queryFn: ({ signal }) => readCaseData<Job>(`/cases/${caseId}/analysis/jobs/${selectedJob}`, signal),
-    enabled: !!selectedJob,
+    enabled: uuidPattern.test(selectedJob),
   })
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -96,6 +101,7 @@ function Timeline({ caseId }: { caseId: string }) {
                 <p>Precision {label(event.precision ?? 'UNKNOWN')}</p>
                 {event.warnings.map((warning) => <p key={warning}>{label(warning)}</p>)}
               </details>
+              <div className="my-2"><AddFinding source="TIMELINE" id={event.source_id} event_type={event.event_type} /></div>
               {event.category === 'FILESYSTEM' && event.file_id && event.volume_id ? <Link className="text-accent underline"
                 to={filePath(caseId, event.job_id, event.volume_id, event.file_id)}>Inspect source file</Link> :
                 event.category !== 'INVESTIGATION' ? <Link className="text-accent underline"

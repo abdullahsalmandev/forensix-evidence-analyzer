@@ -64,6 +64,9 @@ uploads, baseline re-verification, case custody checks, and signed checkpoint ex
 The worker runs persistent filesystem analysis jobs. File Explorer provides partition and
 filesystem browsing, metadata and bounded previews. Recovery and detection cover deleted files,
 FAT32 carving, file signatures, known hashes, and YARA. Artifacts, indexed lookup, text
-search, and timeline views support digital investigation. Findings and reporting are planned.
+search, and timeline views support digital investigation. Findings retain source references and attributed reviewer assessments. Reports generate
+versioned HTML and PDF with evidence and custody verification.
 [Evidence](docs/EVIDENCE.md) · [Custody](docs/CUSTODY.md) · [Forensic engine](docs/FORENSIC_ENGINE.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [Security](docs/SECURITY.md) · [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md)
+
+[Findings](docs/FINDINGS.md) · [Reporting](docs/REPORTING.md) · [Existing-volume upgrade](docs/DATABASE.md#milestone-10-upgrade)

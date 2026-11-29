@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { HardDrive } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button, Input, Pagination, Select, Textarea } from '../components/ui/controls'
 import { Badge, PageHeader, Panel } from '../components/ui/display'
 import { useAuth } from '../features/auth/context'
@@ -12,6 +12,9 @@ import {
   evidenceError, formatBytes, kinds, uploadEvidence, utc,
   type Evidence, type EvidenceDetail, type Kind, type Totals, type Verification,
 } from '../features/evidence-workspace/client'
+
+import { AddFinding } from '../features/reporting/AddFinding'
+import { uuidPattern } from '../features/reporting/client'
 
 const kindNames: Record<Kind, string> = { RAW: 'RAW image', E01: 'E01 image', LOGICAL: 'Logical collection', FILE: 'Individual file' }
 
@@ -169,6 +172,7 @@ function DetailPanel({
       {investigator && (item.preservation === 'PENDING'
         ? <Button disabled={busy} onClick={() => void act('reconcile')}>Reconcile pending intake</Button>
         : <Button disabled={busy} onClick={() => void act('verify')}>Verify integrity</Button>)}
+      <AddFinding source="EVIDENCE" id={item.id} />
       <Link className="text-sm text-accent underline" to={`${custody}?evidence=${item.id}`}>View associated custody records</Link>
     </div>
     {(busy || message) && <p role="status" className="text-sm">{busy ? 'Checking preserved evidence…' : message}</p>}
@@ -192,7 +196,9 @@ function Inventory({ active }: { active: CaseDetail }) {
   const { user } = useAuth()
   const client = useQueryClient()
   const [page, setPage] = useState(1)
-  const [selected, setSelected] = useState<string>()
+  const [search, setSearch] = useSearchParams()
+  const selected = search.get('evidence') ?? ''
+  function setSelected(id?: string) { setSearch(id ? { evidence: id } : {}) }
   const casePath = `/cases/${active.id}`
   const path = `${casePath}/evidence`
   const key = caseKey(user?.id, 'evidence')
@@ -210,7 +216,12 @@ function Inventory({ active }: { active: CaseDetail }) {
     void client.invalidateQueries({ queryKey: caseKey(user?.id, 'dashboard') })
     void client.invalidateQueries({ queryKey: caseKey(user?.id, 'custody', active.id) })
   }
-  const detail = list.data?.items.find((item) => item.id === selected)
+  const linked = useQuery({
+    queryKey: [...key, path, selected, 'linked'],
+    queryFn: ({ signal }) => readCaseData<EvidenceDetail>(`${path}/${selected}`, signal),
+    enabled: uuidPattern.test(selected),
+  })
+  const detail = linked.data ?? list.data?.items.find((item) => item.id === selected)
   return <div className="grid gap-4">
     <Panel className="grid gap-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -233,6 +244,8 @@ function Inventory({ active }: { active: CaseDetail }) {
         <Pagination page={page} pageCount={Math.ceil(list.data.total / 20)} onPageChange={setPage} />
       </> : <p className="text-sm text-secondary">No evidence has been registered for this case.</p>)}
     </Panel>
+    {linked.isError && <p role="alert">{evidenceError(linked.error)}</p>}
+    {selected && !detail && linked.isFetching && <p role="status">Loading evidence record…</p>}
     {detail && <DetailPanel key={detail.id} item={detail} path={`${path}/${detail.id}`} custody={`${casePath}/custody`}
       investigator={investigator} onClose={() => setSelected(undefined)} refresh={refresh} />}
   </div>

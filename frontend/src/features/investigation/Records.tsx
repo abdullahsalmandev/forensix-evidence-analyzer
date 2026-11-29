@@ -8,6 +8,8 @@ import { caseKey, label, params, readCaseData, type Page } from '../cases/client
 import { evidenceError, utc } from '../evidence-workspace/client'
 import { filePath, rootPath, type RecordRow } from './client'
 
+import { AddFinding } from '../reporting/AddFinding'
+
 export function RecordDetail({ row, caseId, dismiss }: { row: RecordRow; caseId: string; dismiss: () => void }) {
   return <Panel className="grid gap-3 p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -26,6 +28,7 @@ export function RecordDetail({ row, caseId, dismiss }: { row: RecordRow; caseId:
     </dl>
     {row.source_index && row.file_id && row.volume_id && <Link className="text-sm text-accent underline"
       to={filePath(caseId, row.source_index, row.volume_id, row.file_id)}>Inspect source file</Link>}
+    <div><AddFinding source="ARTIFACT" id={row.id} /></div>
     {row.derivative_id && <p className="break-all text-sm">Source derivative {row.derivative_id}</p>}
   </Panel>
 }

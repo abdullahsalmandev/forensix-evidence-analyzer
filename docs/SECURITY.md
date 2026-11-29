@@ -93,3 +93,13 @@ makes no network requests from extracted artifacts. Regex matching has a per-fil
 timeout and scan budget. Artifact and search outputs are available only from
 published, case-authorized attempts. Offline registry extraction uses allowlisted
 paths and fields. See [Artifacts](ARTIFACTS.md) and [Search](SEARCH.md).
+
+## Findings and reports
+
+Finding references are resolved server-side against case and published result records.
+Revision writes and custody entries share a transaction. Report generation snapshots an
+authorized case and rechecks acquisition baselines and the covered custody prefix before a
+verified publication. The local template escapes all supplied text. A bounded renderer
+blocks file and network fetching. Reports use the existing read-only API derivative mount,
+with case authorization, CSRF and byte verification on each export. See [Findings](FINDINGS.md)
+and [Reporting](REPORTING.md).

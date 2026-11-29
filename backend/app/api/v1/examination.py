@@ -138,6 +138,7 @@ def results(
     db: Database,
     actor: Reader,
     status: str | None = None,
+    result_id: UUID | None = None,
     page: PageNumber = 1,
     page_size: PageSize = 20,
 ) -> Page[ResultView]:
@@ -145,6 +146,8 @@ def results(
     _, query = results_for(db, case_id, job_id)
     if status:
         query = query.where(ExaminationResult.status == status[:24])
+    if result_id:
+        query = query.where(ExaminationResult.id == result_id)
     return Page(
         items=[
             ResultView.model_validate(row)

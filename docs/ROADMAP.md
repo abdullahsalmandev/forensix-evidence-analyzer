@@ -19,7 +19,8 @@
    signatures, known hashes, YARA, and authorized derivative exports.
 9. **Digital Investigation implemented.** Browser, registry, and EXIF artifacts, bounded
    keyword and regex scans, indexed lookup, and a unified timeline.
-10. **Findings & Reporting.** Unified timeline, findings, and reproducible HTML/PDF reports.
+10. **Findings & Reporting implemented.** Attributed findings and reviews, linked sources,
+    and versioned HTML/PDF reports with evidence and custody verification.
 11. **Finalization.** Known-ground-truth testing, isolation and failure testing, tooling
    comparison, and documented capability limits.
 
@@ -35,3 +36,6 @@
   EXIF camera and TIFF coverage, and performance tests on large timelines.
   WAL, rollback journals, registry transaction logs and semantic document extraction
   remain outside the implemented reader contract.
+- Stress-test report rendering near the snapshot, custody and page limits, including
+  multilingual typography and alternate Linux fonts. Exercise worker restarts and storage
+  exhaustion during publication and export, and extend browser tests across supported clients.

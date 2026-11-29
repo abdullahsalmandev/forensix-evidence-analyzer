@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ScanSearch } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Badge, PageHeader, Panel } from '../components/ui/display'
 import { Button, Checkbox, Pagination, Select } from '../components/ui/controls'
 import { JobMonitor } from '../features/analysis/JobMonitor'
@@ -13,9 +13,12 @@ import { evidenceError, formatBytes, type Evidence } from '../features/evidence-
 import { download, modes, type DetectionSet, type Mode, type Result } from '../features/examination/client'
 import { HashValue } from './EvidencePage'
 
+import { AddFinding } from '../features/reporting/AddFinding'
+import { uuidPattern } from '../features/reporting/client'
+
 const formats = ['JPEG', 'PNG', 'PDF', 'ZIP']
 
-function Results({ active, job, root, index }: { active: CaseDetail; job: Job; root: string; index: string }) {
+function Results({ active, job, root, index, resultId = '' }: { active: CaseDetail; job: Job; root: string; index: string; resultId?: string }) {
   const { user } = useAuth()
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState('')
@@ -23,8 +26,8 @@ function Results({ active, job, root, index }: { active: CaseDetail; job: Job; r
   const [exporting, setExporting] = useState('')
   const path = `${root}/jobs/${job.id}`
   const query = useQuery({
-    queryKey: caseKey(user?.id, 'examination', path, page, status),
-    queryFn: ({ signal }) => readCaseData<Page<Result>>(`${path}/results` + params({ page, status }), signal),
+    queryKey: caseKey(user?.id, 'examination', path, page, status, resultId),
+    queryFn: ({ signal }) => readCaseData<Page<Result>>(`${path}/results` + params({ page, status, result_id: resultId }), signal),
   })
   const summary = useQuery({
     queryKey: caseKey(user?.id, 'examination', path, 'summary'),
@@ -47,10 +50,10 @@ function Results({ active, job, root, index }: { active: CaseDetail; job: Job; r
     {summary.data && <ul className="flex flex-wrap gap-2 text-sm">
       {Object.entries(summary.data).map(([name, count]) => <li key={name}><Badge>{label(name)} · {count}</Badge></li>)}
     </ul>}
-    <label className="text-sm">Classification<Select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1) }}>
+    {!resultId && <label className="text-sm">Classification<Select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1) }}>
       <option value="">All results</option>
       {Object.keys(summary.data ?? {}).sort().map((name) => <option key={name} value={name}>{label(name)}</option>)}
-    </Select></label>
+    </Select></label>}
     {query.isPending && <p role="status">Loading results…</p>}
     {(query.isError || error) && <p role="alert">{error || evidenceError(query.error)}</p>}
     {query.data?.total === 0 && <p>No results match this view.</p>}
@@ -69,12 +72,13 @@ function Results({ active, job, root, index }: { active: CaseDetail; job: Job; r
         <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all text-xs">{JSON.stringify(result.details, null, 2)}</pre>
       </details>
       <div className="flex flex-wrap items-center gap-3">
+        <AddFinding source="EXAMINATION" id={result.id} />
         {result.stored && <Button disabled={!!exporting} onClick={() => void exportItem(result)}>Export derivative</Button>}
         {result.file_id && result.volume_id && <Link className="text-sm text-accent underline"
           to={`/cases/${active.id}/files` + params({ job: index, volume: result.volume_id, file: result.file_id })}>Inspect source file</Link>}
       </div>
     </article>)}
-    {query.data && <Pagination page={page} pageCount={Math.ceil(query.data.total / 20)} onPageChange={setPage} />}
+    {!resultId && query.data && <Pagination page={page} pageCount={Math.ceil(query.data.total / 20)} onPageChange={setPage} />}
   </Panel>
 }
 
@@ -224,13 +228,35 @@ function Workspace({ active, mode }: { active: CaseDetail; mode: Mode }) {
   </div>
 }
 
+function LinkedResult({ active, mode, jobId, resultId }: { active: CaseDetail; mode: Mode; jobId: string; resultId: string }) {
+  const { user } = useAuth()
+  const base = `/cases/${active.id}`
+  const job = useQuery({
+    queryKey: caseKey(user?.id, base, 'linked-examination', jobId),
+    queryFn: ({ signal }) => readCaseData<Job>(`${base}/analysis/jobs/${jobId}`, signal),
+  })
+  return <div className="grid gap-3">
+    <Link className="text-accent underline" to={`${base}/${mode}`}>Browse examination workspace</Link>
+    {job.isPending && <p role="status">Loading source analysis run…</p>}
+    {(job.isError || (job.data && job.data.kind !== modes[mode].kind)) && <p role="alert">This source run is unavailable.</p>}
+    {job.data?.kind === modes[mode].kind && <Results active={active} job={job.data}
+      root={`${base}/examination`} index={String(job.data.config?.index_id ?? '')} resultId={resultId} />}
+  </div>
+}
+
 export function ExaminationPage({ mode }: { mode: Mode }) {
   const active = useActiveCase()
+  const [search] = useSearchParams()
+  const jobId = search.get('job') ?? ''
+  const resultId = search.get('result') ?? ''
+  const linked = uuidPattern.test(jobId) && uuidPattern.test(resultId)
   return <>
     <PageHeader title={modes[mode].title} description="Examine indexed evidence and review results for this case." icon={ScanSearch} />
     {mode === 'deleted-files' && <p className="mb-3 text-sm text-secondary">Retrieved bytes require independent comparison to establish the original contents.</p>}
     {['yara', 'hashes', 'signatures'].includes(mode) && <p className="mb-3 text-sm text-secondary">Classifications and matches are investigative indicators. Interpret them in context.</p>}
-    {active?.content_access ? <Workspace key={`${active.id}-${mode}`} active={active} mode={mode} />
+    {active?.content_access ? (linked
+      ? <LinkedResult key={`${jobId}-${resultId}`} active={active} mode={mode} jobId={jobId} resultId={resultId} />
+      : <Workspace key={`${active.id}-${mode}`} active={active} mode={mode} />)
       : <p>This workspace requires an active case assignment.</p>}
   </>
 }

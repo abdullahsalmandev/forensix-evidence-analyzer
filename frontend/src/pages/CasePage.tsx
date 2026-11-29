@@ -8,9 +8,10 @@ import { Tabs } from '../components/ui/Tabs'
 import { useAuth } from '../features/auth/context'
 import { caseError, caseKey, label, params, readCaseData, writeCaseData,
   type Activity, type CaseDetail, type CaseStatus, type Membership, type Note,
-  type Page, type Revision } from '../features/cases/client'
+  type Page, type Revision, type WorkflowSummary } from '../features/cases/client'
 import { CaseFields, DateValue, FormDialog, PageControls, PersonPicker } from '../features/cases/components'
 import { useActiveCase } from '../features/cases/context'
+import { WorkflowMetrics } from '../features/reporting/WorkflowMetrics'
 import { useToast } from '../hooks/toast-context'
 
 function useCaseMutation() {
@@ -65,6 +66,13 @@ function transitionLabel(entry: CaseDetail, next: CaseStatus) {
 function Overview({ entry }: { entry: CaseDetail }) {
   const base = `/cases/${entry.id}`
   const mutation = useCaseMutation()
+  const { user } = useAuth()
+  const workflow = useQuery({
+    queryKey: caseKey(user?.id, base, 'workflow-summary'),
+    queryFn: ({ signal }) => readCaseData<WorkflowSummary>(`${base}/workflow-summary`, signal),
+    enabled: entry.content_access,
+    refetchInterval: 10000,
+  })
   const [action, setAction] = useState<{ snapshot: CaseDetail; status?: CaseStatus } | null>(null)
   const start = (status?: CaseStatus) => { mutation.reset(); setAction({ snapshot: entry, status }) }
   const rows = [
@@ -105,6 +113,14 @@ function Overview({ entry }: { entry: CaseDetail }) {
       <h2 className="mb-2 text-sm font-semibold">Description</h2>
       <p className="text-sm whitespace-pre-wrap break-words text-secondary">{entry.description || 'No description provided.'}</p>
     </section> : <p className="text-sm text-secondary">Investigation content requires an active investigator or reviewer assignment.</p>}
+    {entry.content_access && <section aria-label="Investigation summary" className="grid gap-2">
+      <h2 className="text-sm font-semibold">Investigation summary</h2>
+      {workflow.isPending && <p role="status">Loading investigation totals…</p>}
+      {workflow.isError && <p role="alert">Investigation totals unavailable.</p>}
+      {workflow.data && <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <WorkflowMetrics data={workflow.data} caseId={entry.id} />
+      </ul>}
+    </section>}
     {action && <FormDialog title={action.status ? transitionLabel(action.snapshot, action.status) : 'Edit case'}
       submitLabel={action.status ? 'Confirm transition' : 'Save case'} pending={mutation.isPending}
       error={mutation.isError ? caseError(mutation.error) : ''}

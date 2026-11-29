@@ -34,7 +34,7 @@ test('root opens the dashboard and renders the application shell', async ({ page
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible()
   const overview = page.getByRole('region', { name: 'Workspace overview' })
-  await expect(overview.getByText('Unavailable', { exact: true })).toHaveCount(1)
+  await expect(overview.getByText('Generated reports', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Investigation workspace' }).getByText('No visible cases')).toBeVisible()
   await expect(page.getByRole('contentinfo', { name: 'Workbench status' })).toContainText('Local deployment')
   await expect(page.getByRole('contentinfo').locator('time')).toContainText('UTC')
@@ -96,8 +96,8 @@ test('case navigation stays unavailable and all case deep links resolve safely',
   ]) {
     await page.goto(`/cases/${id}/${route}`)
     await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'FX-2026-0042 · Case overview' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Module unavailable' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'FX-2026-0042 · Synthetic authorized case' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: route === 'findings' ? 'Case findings' : 'Report versions' })).toBeVisible()
   }
   const nav = page.getByRole('navigation', { name: 'Primary' })
   await expect(nav.getByRole('link', { name: /Reports/ })).toHaveAttribute('aria-current', 'page')

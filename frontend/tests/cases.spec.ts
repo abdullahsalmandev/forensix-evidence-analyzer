@@ -357,7 +357,16 @@ test('live examination modules recover, carve, classify and scan real evidence',
       if (module === 'hashes' || module === 'yara') await workflow.getByRole('checkbox', { name: new RegExp(module === 'hashes' ? hashName : yaraName) }).check()
       await workflow.getByRole('button', { name: action }).click()
       await expect(workflow.getByRole('heading', { name: /Results · Completed/ })).toBeVisible({ timeout: 25000 })
-      await expect(workflow.locator('article').filter({ hasText: result }).first()).toBeVisible()
+      const match = workflow.locator('article').filter({ hasText: result }).first()
+      await expect(match).toBeVisible()
+      const findingLink = match.getByRole('link', { name: 'Add to Findings' })
+      await expect(findingLink).toHaveAttribute('href', /findings\?source=EXAMINATION/)
+      const findingRoute = await findingLink.getAttribute('href')
+      const source = new URL(findingRoute ?? '', origin).searchParams
+      const resolved = await protectedPost(workflow, `${route}/findings/resolve`, {
+        source: source.get('source'), id: source.get('id'),
+      })
+      expect(resolved.status()).toBe(200)
       if (module === 'deleted-files' || module === 'carving') {
         const downloadEvent = workflow.waitForEvent('download')
         await workflow.getByRole('button', { name: 'Export derivative' }).first().click()
@@ -414,6 +423,7 @@ test('live Artifacts, Search and Timeline use indexed browser evidence', async (
     await visit.getByRole('button').click()
     await expect(workflow.getByRole('link', { name: 'Inspect source file' })).toBeVisible()
     await expect(visit.getByRole('link')).toHaveCount(0)
+    await expect(workflow.getByRole('link', { name: 'Add to Findings' })).toHaveAttribute('href', /source=ARTIFACT/)
     if (screens) await workflow.screenshot({ path: path.join(screens, 'artifacts.png') })
     await workflow.goto(`${route}/search`)
     await workflow.getByRole('combobox', { name: 'Evidence', exact: true }).selectOption({ label: 'observations.txt' })
@@ -424,17 +434,102 @@ test('live Artifacts, Search and Timeline use indexed browser evidence', async (
     await match.click()
     await expect(workflow.getByText('Search the cobalt-needle fixture.', { exact: true })).toBeVisible()
     if (screens) await workflow.screenshot({ path: path.join(screens, 'search.png') })
+    await workflow.getByRole('link', { name: 'Add to Findings' }).click()
+    await expect(workflow.getByRole('button', { name: 'Create finding with source' })).toBeVisible()
     await workflow.goto(`${route}/timeline`)
     await workflow.getByLabel('Source category').selectOption('BROWSER')
     await workflow.getByRole('button', { name: 'Apply timeline filters' }).click()
     await expect(workflow.getByRole('row').filter({ hasText: /Browser visit/ })).toBeVisible({ timeout: 15000 })
     await expect(workflow.getByRole('link', { name: 'Inspect artifact' }).first()).toBeVisible()
+    const eventLink = workflow.getByRole('link', { name: 'Add to Findings' }).first()
+    const eventSource = new URL(await eventLink.getAttribute('href') ?? '', origin).searchParams
+    expect((await protectedPost(workflow, `${route}/findings/resolve`, {
+      source: eventSource.get('source'), id: eventSource.get('id'), event_type: eventSource.get('event'),
+    })).status()).toBe(200)
     if (screens) await workflow.screenshot({ path: path.join(screens, 'timeline.png') })
     await workflow.getByLabel('Timeline view').selectOption('INVESTIGATION')
     await workflow.getByRole('button', { name: 'Apply timeline filters' }).click()
     await workflow.getByRole('button', { name: 'Inspect analysis job' }).first().click()
     await expect(workflow.getByRole('heading', { name: 'Analysis job', exact: true })).toBeVisible()
   } finally {
+    await investigator.context.close()
+  }
+})
+
+test('live investigator and reviewer publish and download a verified examination report', async ({ page, browser }, testInfo) => {
+  test.skip(!process.env.FORENSIX_TEST_ADMIN_PASSWORD, 'Requires an isolated live deployment')
+  test.setTimeout(120000)
+  await page.goto('/dashboard')
+  await signIn(page, process.env.FORENSIX_TEST_ADMIN_USERNAME ?? '', process.env.FORENSIX_TEST_ADMIN_PASSWORD ?? '')
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  const investigator = await provisionInvestigator(page, browser, 'INVESTIGATOR')
+  const reviewer = await provisionInvestigator(page, browser, 'REVIEWER')
+  const workflow = investigator.page
+  try {
+    const route = await createCase(workflow, `Synthetic examination ${randomUUID()}`, 'Reporting ground truth')
+    expect((await protectedPost(page, `${route}/members`, { user_id: reviewer.id })).status()).toBe(201)
+    await workflow.goto(`${route}/evidence`)
+    await workflow.getByRole('button', { name: 'Import evidence' }).click()
+    const dialog = workflow.getByRole('dialog', { name: 'Import evidence' })
+    const longName = `forensic-fixture-${'longfilename'.repeat(10)}.txt`
+    await dialog.getByLabel('Evidence type').selectOption('FILE')
+    await dialog.getByLabel('Evidence files').setInputFiles({
+      name: longName, mimeType: 'text/plain', buffer: Buffer.from('abc'),
+    })
+    await dialog.getByRole('button', { name: 'Preserve evidence' }).click()
+    await expect(dialog).toBeHidden()
+    await workflow.goto(`${route}/files`)
+    await workflow.getByRole('button', { name: 'Start filesystem analysis' }).click()
+    await expect(workflow.getByRole('heading', { name: 'Indexed evidence · Completed' })).toBeVisible({ timeout: 25000 })
+    await workflow.getByRole('button', { name: longName, exact: true }).click()
+    await workflow.getByRole('link', { name: 'Add to Findings' }).click()
+    await workflow.getByRole('button', { name: 'Create finding with source' }).click()
+    await workflow.getByLabel('Title', { exact: true }).fill('Confirmed synthetic observation')
+    await workflow.getByLabel('Observation', { exact: true }).fill('Observed the known three-byte fixture in the logical file index. <img src="https://invalid.example/report">')
+    await workflow.getByLabel('Investigator interpretation').fill('Fixture data is consistent with the documented test input.')
+    await workflow.getByRole('combobox', { name: 'Severity', exact: true }).last().selectOption('HIGH')
+    await workflow.getByRole('button', { name: 'Save finding' }).click()
+    await workflow.getByRole('button', { name: 'Submit finding for review' }).click()
+    const link = new URL(workflow.url()).search
+    await reviewer.page.goto(`${route}/findings${link}`)
+    await reviewer.page.getByRole('combobox', { name: 'Review outcome' }).selectOption('CONFIRM')
+    await reviewer.page.getByLabel('Reviewer comment').fill('Checked against the indexed fixture and its baseline.')
+    await reviewer.page.getByRole('button', { name: 'Record review' }).click()
+    await expect(reviewer.page.getByText('Confirmed · High · Revision 3')).toBeVisible()
+    const screenshots = process.env.FORENSIX_CASE_SCREENSHOTS
+    if (screenshots) await reviewer.page.screenshot({ path: path.join(screenshots, 'findings.png'), fullPage: true })
+    await reviewer.page.getByRole('link', { name: longName }).click()
+    await expect(reviewer.page.getByRole('heading', { name: longName })).toBeVisible()
+    await workflow.goto(`${route}/custody`)
+    await workflow.getByRole('button', { name: 'Create signed checkpoint' }).click()
+    await expect(workflow.getByRole('button', { name: 'Verify checkpoint', exact: true })).toBeVisible()
+    await workflow.goto(`${route}/reports`)
+    await workflow.getByLabel('Report title').fill('Synthetic examination report')
+    await workflow.getByLabel('Examination scope').fill('Logical file index, verified acquisition, signed custody and investigator assessment.')
+    await workflow.getByLabel('Executive summary').fill('The indexed fixture contained three bytes.')
+    await workflow.getByLabel('Conclusion').fill('The known fixture matched its SHA-256 acquisition baseline.')
+    await workflow.getByLabel('Confirmed synthetic observation · Confirmed · Revision 3').check()
+    await workflow.getByRole('combobox', { name: 'Report mode' }).selectOption('FINAL')
+    await workflow.getByRole('button', { name: 'Generate report' }).click()
+    await expect(workflow.getByText('Final verification passed')).toBeVisible({ timeout: 45000 })
+    await workflow.getByRole('button', { name: 'Verify stored report' }).click()
+    await expect(workflow.getByText('Snapshot matches · HTML matches · PDF matches')).toBeVisible()
+    if (screenshots) await workflow.screenshot({ path: path.join(screenshots, 'reports.png'), fullPage: true })
+    for (const format of ['HTML', 'PDF']) {
+      const download = workflow.waitForEvent('download')
+      await workflow.getByRole('button', { name: `Download ${format}` }).click()
+      const filename = `synthetic-examination.${format.toLowerCase()}`
+      await (await download).saveAs(screenshots ? path.join(screenshots, filename) : testInfo.outputPath(filename))
+    }
+    await reviewer.page.goto(`${route}/reports`)
+    await expect(reviewer.page.getByRole('button', { name: 'Version 1 · Synthetic examination report' })).toBeVisible()
+    await expect(reviewer.page.getByRole('button', { name: 'Generate report' })).toHaveCount(0)
+    await workflow.goto(route)
+    const summary = workflow.getByRole('region', { name: 'Investigation summary' })
+    await expect(summary.getByRole('link', { name: 'Generated reports' })).toBeVisible()
+    await expect(summary.getByText('1', { exact: true }).first()).toBeVisible()
+  } finally {
+    await reviewer.context.close()
     await investigator.context.close()
   }
 })

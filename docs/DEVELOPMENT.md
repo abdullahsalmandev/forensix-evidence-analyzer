@@ -327,3 +327,13 @@ The final Chromium run passed 27 tests against the isolated Compose deployment,
 including live evidence upload, indexing, extraction, text search, timeline
 filtering, and source navigation. Ruff, ESLint, TypeScript, the production build,
 and 10 frontend unit tests passed.
+
+## Reporting validation
+
+Install `requirements-reporting.txt` and the native libraries in the backend Dockerfile
+for local renderer tests. The PostgreSQL reporting suite uses synthetic files and a disposable
+`*_test` database. With the isolated live deployment and the usual Playwright credentials,
+the reporting spec indexes a known fixture, submits and confirms an attributed finding,
+creates a signed checkpoint, generates both formats and verifies the stored artifacts.
+`FORENSIX_CASE_SCREENSHOTS` optionally retains the synthetic exports. Use `pdfinfo`,
+`pdftotext -layout`, and `pdftoppm` to verify page count, report text and page layout.

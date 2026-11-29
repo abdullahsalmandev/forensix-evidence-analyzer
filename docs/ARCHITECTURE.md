@@ -16,7 +16,7 @@ and indexed results. PostgreSQL connects to the API and worker over an internal 
 - `services`, `repositories`, and `models` hold use cases, queries, and mappings.
 - `security` owns authentication and authorization. Custody is implemented in services and integrity primitives.
 - `forensic` holds evidence readers and analysis. `workers` manages execution
-  outside request lifetimes. `reporting` will produce reports from persisted, attributed results.
+  outside request lifetimes. `reporting` renders HTML and PDF from a versioned snapshot captured by the API and verified by the leased worker.
 - The frontend keeps rendering, data fetching, runtime response validation, and query state in
   separate modules. The UI folder and class helper follow shadcn/ui conventions.
 
@@ -89,3 +89,12 @@ metadata live in PostgreSQL. [Recovery](RECOVERY.md) · [Detection](DETECTION.md
 Artifact extraction and bounded content search share the existing leased job processor.
 Indexed lookups and the unified timeline run as authorized, paginated database queries.
 [Artifacts](ARTIFACTS.md) · [Search](SEARCH.md) · [Timeline](TIMELINE.md)
+
+## Findings and report publication
+
+Findings keep an editable current record and append-only, attributed revisions. Validated
+case-scoped links preserve original source identifiers and job attempts. Reports reserve a
+case version and capture the requested excerpts and custody prefix inside one transaction.
+The existing worker measures preserved evidence and uses a bounded subprocess to render
+both artifacts from the same report snapshot. No new service or storage volume is required.
+See [Findings](FINDINGS.md) and [Reporting](REPORTING.md).

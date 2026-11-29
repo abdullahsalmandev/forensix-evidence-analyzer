@@ -6,10 +6,10 @@ import { RequireAdministrator, RequireSession } from './features/auth/guards'
 import { AppLayout } from './layouts/AppLayout'
 import { CaseContextLayout } from './features/cases/CaseContextLayout'
 import { CaseWorkspaceLayout } from './layouts/CaseWorkspaceLayout'
-import { casePath, globalRoutes, modules } from './navigation/routes'
+import { casePath, globalRoutes } from './navigation/routes'
 import { AccountPage, ChangePasswordPage } from './pages/AccountPage'
 import { AdministrationPage } from './pages/AdministrationPage'
-import { ModulePage, NotFoundPage } from './pages/AvailabilityPages'
+import { NotFoundPage } from './pages/AvailabilityPages'
 import { CustodyPage } from "./pages/CustodyPage"
 import { EvidencePage } from "./pages/EvidencePage"
 import { CasePage } from './pages/CasePage'
@@ -21,6 +21,8 @@ import { modes, type Mode } from './features/examination/client'
 import { InvestigationPage } from './pages/InvestigationPage'
 import { TimelinePage } from './pages/TimelinePage'
 import { FileExplorerPage } from './pages/FileExplorerPage'
+import { FindingsPage } from './pages/FindingsPage'
+import { ReportsPage } from './pages/ReportsPage'
 import { LoginPage } from './pages/LoginPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { SystemHealthPage } from './pages/SystemHealthPage'
@@ -49,11 +51,10 @@ export default function App() {
                     <Route path="artifacts" element={<InvestigationPage mode="artifacts" />} />
                     <Route path="search" element={<InvestigationPage mode="search" />} />
                     <Route path="timeline" element={<TimelinePage />} />
+                    <Route path="findings" element={<FindingsPage />} />
+                    <Route path="reports" element={<ReportsPage />} />
                     {(Object.keys(modes) as Mode[]).map((mode) => (
                       <Route key={mode} path={mode} element={<ExaminationPage mode={mode} />} />
-                    ))}
-                    {modules.filter(({ path }) => !['evidence', 'custody', 'files', 'artifacts', 'search', 'timeline'].includes(path) && !(path in modes)).map((module) => (
-                      <Route key={module.path} path={module.path} element={<ModulePage module={module} />} />
                     ))}
                   </Route>
                   <Route element={<RequireAdministrator />}>

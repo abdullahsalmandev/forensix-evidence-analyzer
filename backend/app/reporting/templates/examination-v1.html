@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>{{ configuration.title }}</title>
+<style>
+@page { size: A4; margin: 17mm 17mm 18mm; @bottom-left { content: "ForensiX · " string(case-id); color: #3c4b59; font-size: 9pt; } @bottom-right { content: counter(page) " / " counter(pages); font-size: 9pt; } }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 190mm; background: white; color: #172637; font: 10pt/1.55 "DejaVu Sans", sans-serif; }
+section { margin-bottom: 26px; }
+h1, h2, h3 { color: #142a41; line-height: 1.2; break-after: avoid; }
+h1 { font-size: 29pt; }
+h2 { font-size: 15pt; border-bottom: 1px solid #bfccd8; padding-bottom: 5px; }
+h3 { font-size: 11pt; }
+h1, h2, h3, p, dd, td { overflow-wrap: anywhere; white-space: pre-wrap; }
+code, .technical { font: 8pt/1.4 "DejaVu Sans Mono", monospace; overflow-wrap: anywhere; }
+.cover { border-top: 8pt solid #1c3c56; padding: 45mm 4mm 5mm; break-after: page; }
+.case-number { string-set: case-id content(); }
+.classification { color: #334a63; font-weight: bold; }
+.notice { padding: 6pt 10pt; background: #f6f1e4; border-left: 3pt solid #896220; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th, td { text-align: left; vertical-align: top; padding: 4pt; border-bottom: 1px solid #dae2e9; }
+th { background: #eaf0f5; }
+th:first-child, td:first-child { width: 26%; overflow-wrap: anywhere; }
+.record { margin: 10pt 0; }
+@media screen { body { padding: 24pt; } }
+</style>
+</head>
+<body>
+{% macro table(rows) %}
+{% if rows %}
+{% for row in rows %}
+<table class="record"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>
+{% for key, value in row|dictsort %}
+<tr><td>{{ key|replace('_', ' ')|capitalize }}</td><td{% if 'sha256' in key or 'md5' in key or key in ['entry_hash','previous_hash','head_hash','key_id','signature','id','job'] %} class="technical"{% endif %}>{{ value|format_value }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endfor %}
+{% else %}<p>No published records are included for this section.</p>{% endif %}
+{% endmacro %}
+<section class="cover">
+<p><strong>ForensiX</strong> · Digital forensic examination</p>
+<p class="classification">{{ case.classification }}</p>
+<h1>{{ configuration.title }}</h1>
+<p class="case-number">{{ case.number }}</p>
+<p>{{ case.title }}</p>
+<p>Report version {{ report.version }} · {{ report.generated_at }}</p>
+<p>Prepared by {{ report.actor }}</p>
+<p class="notice">{{ 'Finalized · verification prerequisites satisfied' if report.verified else 'Diagnostic draft · review verification warnings' }}</p>
+</section>
+<section><h2>Executive summary</h2><p>{{ configuration.executive_summary or 'No executive summary was supplied by the investigator.' }}</p></section>
+<section><h2>Case information</h2>{{ table([case]) }}</section>
+<section><h2>Examination scope</h2><p>{{ configuration.scope }}</p></section>
+<section><h2>Evidence inventory</h2>
+{% for source in evidence %}
+<h3>EV-{{ source.number }} · {{ source.name }}</h3>
+{{ table([{'evidence id':source.id, 'type':source.kind, 'size bytes':source.size,
+'source':source.source, 'description':source.description, 'md5':source.md5,
+'sha256':source.sha256, 'preservation at snapshot':source.preservation,
+'decoded media status':source.media_status, 'decoded media md5':source.media_md5, 'decoded media sha256':source.media_sha256}]) }}
+{% endfor %}
+</section>
+<section><h2>Cryptographic integrity verification</h2>
+<p>Custody verification {{ custody.status }} · sequence {{ custody.covered_sequence }}</p>
+<p class="technical">Head {{ custody.captured_head or 'Unavailable' }}</p>
+<p>Signed checkpoint coverage through {{ custody.trusted_through or 'Unavailable' }} · verification time {{ custody.verified_at }}</p>
+{% if custody.reason %}<p class="notice">Custody warning {{ custody.reason }}</p>{% endif %}
+{{ table(measurements) }}
+{% for source in evidence if source.prior_verifications %}
+<h3>EV-{{ source.number }} · Previous integrity observations</h3>
+{{ table(source.prior_verifications) }}
+{% endfor %}
+</section>
+<section><h2>Examination methodology</h2>
+<p>Preserved sources were read through the forensic worker. The listed runs identify the analysis tools, versions, and observed states captured with this report.</p>
+{{ table(methods) }}</section>
+{% for section in sections %}
+<section><h2>{{ section.title }}</h2><p>{{ section.status }}</p>
+{% if section.note is defined %}<p>{{ section.note }}</p>{% endif %}
+{% if section.rows %}{{ table(section.rows) }}{% endif %}
+</section>
+{% endfor %}
+<section><h2>Investigator findings</h2>
+{% for finding in findings %}
+<h3>{{ finding.title }} · {{ finding.severity }} · {{ finding.status }}</h3>
+<p>Finding {{ finding.id }} · revision {{ finding.revision }} · author {{ finding.author_id }}</p>
+<p><strong>Observation</strong></p><p>{{ finding.observation }}</p>
+<p><strong>Investigator interpretation</strong></p><p>{{ finding.interpretation or 'No interpretation was supplied.' }}</p>
+{{ table(finding.references) }}
+{% if finding.assessments %}<h3>Recent reviewer assessments</h3>{{ table(finding.assessments) }}{% endif %}
+{% else %}<p>No findings were selected.</p>{% endfor %}
+</section>
+<section><h2>Chain of custody</h2>
+<p>The report covers entries through sequence {{ custody.covered_sequence }}. Report request, creation,
+finalization, and export are separate custody operations beyond the covered prefix.</p>
+{% for item in custody.entries %}
+<div class="record"><strong>#{{ item.sequence }} · {{ item.action }}</strong><br>
+{{ item.occurred_at }} · {{ item.actor_id or item.system_actor }}{% if item.evidence_id %} · evidence {{ item.evidence_id }}{% endif %}<br>
+<code>{{ item.entry_hash }}</code></div>
+{% endfor %}
+</section>
+<section><h2>Conclusion</h2><p>{{ configuration.conclusion or 'No conclusion was supplied by the investigator.' }}</p></section>
+<section><h2>Examination limitations</h2><p>{{ configuration.limitations or 'No additional examiner limitations were supplied.' }}</p>
+{% for warning in warnings %}<p class="notice">{{ warning|replace('_',' ')|capitalize }}</p>{% endfor %}
+<p>Forensic classifications and investigator assessments are interpreted in context. Report hashes validate stored bytes.</p>
+</section>
+<section><h2>Technical appendices</h2>
+<p>Template <code>{{ report.template }}</code> · case <code>{{ case.id }}</code> · job <code>{{ report.job_id }}</code></p>
+<h3>Signed checkpoint records in scope</h3>{{ table(custody.checkpoints) }}
+</section>
+</body>
+</html>

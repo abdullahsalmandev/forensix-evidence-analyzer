@@ -11,6 +11,8 @@ import { caseKey, label, params, readCaseData, writeCaseData, type CaseDetail, t
 import { useActiveCase } from '../features/cases/context'
 import { evidenceError, formatBytes, utc, type Evidence } from '../features/evidence-workspace/client'
 
+import { AddFinding } from '../features/reporting/AddFinding'
+
 const date = (value: string | null) => value ? utc(value) : 'Unavailable'
 
 function Inspector({ path, item, onClose }: { path: string; item: IndexedFile; onClose: () => void }) {
@@ -47,6 +49,7 @@ function Inspector({ path, item, onClose }: { path: string; item: IndexedFile; o
         <dt className="inline font-medium">{field} </dt><dd className="inline">{value}</dd>
       </div>)}
     </dl>
+    <div><AddFinding source="FILE" id={item.id} /></div>
     {item.allocation === 'DELETED' && <p className="text-sm">Deleted entry. {active &&
       <Link className="text-accent underline" to={`/cases/${active.id}/deleted-files`}>Open Deleted Files to request recovery</Link>}</p>}
     {item.kind === 'FILE' && item.allocation === 'ALLOCATED' && <div className="flex gap-2">

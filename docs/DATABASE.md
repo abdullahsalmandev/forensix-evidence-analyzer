@@ -310,3 +310,30 @@ docker compose up --build -d --wait
 
 Downgrade to revision 0006 is supported before any artifact extraction or content
 search job exists. The migration refuses to discard investigation history.
+
+## Milestone 10 upgrade
+
+Revision `0008_findings_reporting` adds findings, append-only finding revisions,
+case-versioned report requests and immutable report outputs. The API can update
+finding content and workflow fields and append revisions and report requests.
+The worker reads its report request, appends its output, records integrity measurements,
+and checks the custody prefix through restricted functions tied to a running report job
+and claim token. The worker has no direct custody or identity
+table grants or signing-key access.
+
+Back up the database, preserved store, derivatives and custody keys. From the repository
+root, reuse the existing Compose project, environment and volumes.
+
+```bash
+docker compose stop frontend backend worker
+docker compose up -d --wait db
+docker compose run --build --rm migrate
+docker compose run --rm migrate alembic current
+docker compose run --rm migrate alembic check
+docker compose up --build -d --wait
+```
+
+Expect `0008_findings_reporting (head)` and no new schema upgrade operations. Retain the
+existing signing key volume. Downgrade to `0007_digital_investigation` is supported on an
+installation with empty findings and report tables. Once history exists, the migration
+refuses downgrade. Use a coordinated backup restore for rollback.

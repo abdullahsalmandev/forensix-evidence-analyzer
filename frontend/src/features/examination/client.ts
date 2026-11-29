@@ -19,7 +19,7 @@ export type Result = {
   md5: string | null; sha256: string | null; stored: boolean
 }
 
-export async function download(path: string, id: string) {
+export async function download(path: string, id: string, extension: 'bin' | 'html' | 'pdf' = 'bin') {
   const response = await fetch(sameOriginApiUrl(path), {
     method: 'POST', cache: 'no-store', credentials: 'same-origin', redirect: 'error',
     headers: { 'X-CSRF-Token': await csrfToken() }, signal: AbortSignal.timeout(30000),
@@ -28,7 +28,7 @@ export async function download(path: string, id: string) {
   const href = URL.createObjectURL(await response.blob())
   const link = document.createElement('a')
   link.href = href
-  link.download = `forensix-${id}.bin`
+  link.download = `forensix-${id}.${extension}`
   link.click()
   setTimeout(() => URL.revokeObjectURL(href), 1000)
 }

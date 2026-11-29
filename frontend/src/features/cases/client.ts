@@ -29,7 +29,11 @@ export type Activity = {
   from_status: CaseStatus | null; to_status: CaseStatus | null; reason?: string | null
 }
 export type Page<T> = { items: T[]; total: number; page: number; page_size: number }
-export type Dashboard = { total: number; counts: Record<CaseStatus, number>; recent: CaseSummary[]; evidence_count: number; evidence_size: number; analysis_counts: Record<string, number> }
+export type WorkflowSummary = {
+  findings: number; findings_by_status: Record<string, number>; findings_by_severity: Record<string, number>
+  reports: number; integrity_warnings: number; evidence: number; jobs: number
+}
+export type Dashboard = { total: number; counts: Record<CaseStatus, number>; recent: CaseSummary[]; evidence_count: number; evidence_size: number; analysis_counts: Record<string, number>; workflow: WorkflowSummary | null }
 
 export function caseKey(userId: string | undefined, ...parts: unknown[]) {
   return ['protected', userId, 'cases', ...parts] as const

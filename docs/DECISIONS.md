@@ -94,3 +94,13 @@ Store normalized artifact observations and search hits by analysis job and attem
 Retain raw timestamps and explicit interpretation. Project the timeline from
 published forensic records and server job timestamps. Keep historical observations,
 uncertain timestamps, and investigation activity in separate views.
+
+## Milestone 10 report snapshots
+
+Reuse the analysis queue, worker, derivative volume and custody chain for report generation.
+The API captures configuration, attributed records and checkpoint verification before queuing
+because it owns case authorization and custody trust. The worker receives immutable inputs,
+rechecks evidence and the covered custody fingerprint and publishes both formats from one
+snapshot. This preserves the four-service deployment and keeps credentials and custody signing
+keys out of the worker. Analysis and report generation share the existing active evidence
+constraint for the job's first in-scope item.

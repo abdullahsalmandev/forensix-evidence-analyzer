@@ -11,9 +11,9 @@ from app.forensic.analyzers import AnalysisContext, Analyzer, IndexLimit
 from app.forensic.examination.analyzers import examine
 from app.forensic.examination.storage import attempt_path
 from app.forensic.filesystem.indexer import index
-from app.forensic.intake.storage import CHUNK, Hasher, InvalidIntake, directory
+from app.forensic.intake.storage import InvalidIntake, directory
 from app.forensic.investigation.analyzers import content_search, extraction
-from app.forensic.readers.preserved import PreservedReader, Unsupported, open_reader
+from app.forensic.readers.preserved import Unsupported, decoded_integrity, open_reader
 from app.models.analysis import AnalysisJob, IndexedFile, IndexedVolume
 from app.models.examination import ExaminationResult
 from app.models.investigation import InvestigationRecord
@@ -23,6 +23,7 @@ from app.repositories.investigation import KINDS as INVESTIGATION_KINDS
 from app.repositories.investigation import file_inputs, sink
 from app.services.authentication import now_utc
 from app.services.evidence import compare, expected_parts
+from app.workers.reports import generate as generate_report
 
 REGISTRY: dict[str, Analyzer] = {"FILESYSTEM_INDEX": index}
 
@@ -39,17 +40,6 @@ def package_versions() -> dict[str, str]:
         except PackageNotFoundError:
             values[name] = "unavailable"
     return values
-
-
-def decoded_integrity(reader: PreservedReader, md5: str, sha256: str, check: Callable) -> bool:
-    hashes = Hasher()
-    size = reader.media_size or 0
-    for offset in range(0, size, CHUNK):
-        data = reader.read(offset, CHUNK)
-        hashes.update(data)
-        check()
-    actual = hashes.finish()
-    return actual.size == size and actual.md5 == md5 and actual.sha256 == sha256
 
 
 class Execution:
@@ -182,6 +172,14 @@ def process(
             run.finish("FAILED", "WORKER_RETRY_LIMIT")
             return
         job.versions = package_versions()
+        if job.kind == "REPORT_GENERATE":
+            job.versions = job.versions | {
+                "Jinja2": version("Jinja2"),
+                "weasyprint": version("weasyprint"),
+            }
+            db.commit()
+            generate_report(run, root, derived_root)
+            return
         if job.kind in KINDS:
             job.versions = job.versions | {"examination": "1"}
             if job.kind == "SIGNATURE_SCAN":

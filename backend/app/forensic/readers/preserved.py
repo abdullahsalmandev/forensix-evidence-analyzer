@@ -1,11 +1,11 @@
 """Read preserved components through validated, read-only descriptors."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from app.forensic.intake.storage import Part, open_part
+from app.forensic.intake.storage import CHUNK, Hasher, Part, open_part
 
 
 class Unsupported(RuntimeError):
@@ -82,3 +82,16 @@ def tsk_image(tsk: Any, reader: PreservedReader, base: int, extent: int) -> Any:
             pass
 
     return Image(base, extent)
+
+
+def decoded_integrity(
+    reader: PreservedReader, md5: str, sha256: str, check: Callable[[], None]
+) -> bool:
+    hashes = Hasher()
+    size = reader.media_size or 0
+    for offset in range(0, size, CHUNK):
+        data = reader.read(offset, CHUNK)
+        hashes.update(data)
+        check()
+    actual = hashes.finish()
+    return actual.size == size and actual.md5 == md5 and actual.sha256 == sha256
